@@ -414,7 +414,7 @@ if (
     .catch(() => {});
 }
 const modePicker = $("speechMode");
-modePicker.value = localStorage.getItem("speechMode") || "hinglish";
+modePicker.value = localStorage.getItem("speechMode") || "roman";
 modePicker.onchange = () =>
   localStorage.setItem("speechMode", modePicker.value);
 async function cloudDictation() {
@@ -423,6 +423,33 @@ async function cloudDictation() {
   $("send").disabled = true;
   const prefix = draft.value.trimEnd();
   const controller = new AbortController();
+  let guest,
+    previewBusy = false,
+    offset = 0,
+    previewText = "",
+    lastBrowserUpdate = 0;
+  async function recognize(body, preview = false) {
+    if (!token) {
+      guest ??= api("eval/token", current.profile);
+      const result = await guest;
+      if (session !== activeMic) return;
+      sessionStorage.token = token = result.token;
+    }
+    const response = await fetch("/api/transcribe?mode=" + mode, {
+      method: "POST",
+      signal: AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(preview ? 5000 : 16000),
+      ]),
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/octet-stream",
+      },
+      body,
+    });
+    if (!response.ok) throw Error();
+    return (await response.json()).transcript?.trim();
+  }
   let stream,
     recorder,
     backup,
@@ -463,9 +490,9 @@ async function cloudDictation() {
     $("voiceNotice").hidden = true;
     $("voice").title = "Browser dictation";
     $("voice").hidden = !Speech;
-    if (partial) {
-      write(partial);
-      stopListening("Using browser text. Review before sending.");
+    if (partial || previewText) {
+      write(partial || previewText);
+      stopListening("Using preliminary text. Review before sending.");
     } else if (Speech) {
       stopListening("Switched to browser dictation. Tap the mic to repeat.");
     } else stopListening("Voice unavailable. Please type your message.");
@@ -481,7 +508,32 @@ async function cloudDictation() {
     if (session !== activeMic) return release();
     const chunks = [];
     recorder = new MediaRecorder(stream);
-    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.ondataavailable = async (e) => {
+      chunks.push(e.data);
+      if (finishing || session !== activeMic || previewBusy) return;
+      if (mode === "english" && Date.now() - lastBrowserUpdate < 2000) return;
+      previewBusy = true;
+      try {
+        // Decode with the container header intact, but only upload new samples.
+        const audio = await pcm16(chunks);
+        if (
+          finishing ||
+          session !== activeMic ||
+          audio.byteLength - offset < 32000
+        )
+          return;
+        const start = offset;
+        offset = audio.byteLength;
+        const words = await recognize(audio.slice(start), true);
+        if (!words || finishing || session !== activeMic) return;
+        previewText = [previewText, words].filter(Boolean).join(" ");
+        write(previewText);
+      } catch {
+        // Some browsers only decode a complete recording. Keep interim text.
+      } finally {
+        previewBusy = false;
+      }
+    };
     recorder.onerror = fallback;
     recorder.onstop = async () => {
       if (session !== activeMic) return;
@@ -489,26 +541,7 @@ async function cloudDictation() {
       try {
         const body = await pcm16(chunks);
         if (session !== activeMic) return;
-        const signal = AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(16000),
-        ]);
-        if (!token) {
-          const guest = await api("eval/token", current.profile);
-          if (session !== activeMic) return;
-          sessionStorage.token = token = guest.token;
-        }
-        const response = await fetch("/api/transcribe?mode=" + mode, {
-          method: "POST",
-          signal,
-          headers: {
-            Authorization: "Bearer " + token,
-            "Content-Type": "application/octet-stream",
-          },
-          body,
-        });
-        if (!response.ok) throw Error();
-        const { transcript } = await response.json();
+        const transcript = await recognize(body);
         if (!transcript?.trim()) throw Error();
         if (session !== activeMic) return;
         write(transcript);
@@ -521,14 +554,14 @@ async function cloudDictation() {
         fallback();
       }
     };
-    recorder.start();
+    recorder.start(1800);
     timer = setTimeout(() => session.finish(), 30000);
     $("voiceBar").classList.add("listening");
     $("voiceStatus").textContent = "Listening · Sarvam · 30s max";
     if (Speech) {
       try {
         backup = new Speech();
-        backup.lang = "en-IN";
+        backup.lang = ["roman", "hinglish"].includes(mode) ? "hi-IN" : "en-IN";
         backup.continuous = true;
         backup.interimResults = true;
         backup.onresult = (e) => {
@@ -536,7 +569,10 @@ async function cloudDictation() {
           partial = Array.from(e.results, (r) => r[0].transcript.trim())
             .join(" ")
             .trim();
-          if (partial) write(partial);
+          if (partial) {
+            lastBrowserUpdate = Date.now();
+            if (!previewText || mode === "english") write(partial);
+          }
         };
         backup.start();
       } catch {

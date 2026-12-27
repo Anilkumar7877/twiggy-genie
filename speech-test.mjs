@@ -25,9 +25,9 @@ globalThis.fetch = async (url, options) => {
     Buffer.from(await audio.arrayBuffer()).toString("ascii", 0, 4),
     "RIFF",
   );
-  assert.equal(options.body.get("mode"), "translate");
+  assert.equal(options.body.get("mode"), "translit");
   assert.equal(options.body.get("language_code"), "hi-IN");
-  return requests === 1
+  return requests <= 2
     ? Response.json({ transcript: "teekha dosa" })
     : new Response(null, { status: 402 });
 };
@@ -68,7 +68,13 @@ try {
     await page.fill("#prompt", "");
     await page.click("#voice");
     await page.waitForSelector("#voiceBar.listening");
-    await page.waitForTimeout(900);
+    if (expected === "teekha dosa") {
+      await page.waitForFunction(
+        () => document.querySelector("#prompt").value === "teekha dosa",
+      );
+      assert(await page.isVisible("#voiceBar.listening"));
+      console.log("PASS Sarvam preview before Stop");
+    } else await page.waitForTimeout(900);
     await page.click("#stopVoice");
     await page.waitForFunction(
       () =>
@@ -78,10 +84,10 @@ try {
     assert.equal(await page.inputValue("#prompt"), expected);
     assert.equal(await page.locator(".me").count(), 0);
   }
-  assert.equal(requests, 2);
+  assert.equal(requests, 3);
   process.env.SARVAM_DAILY_SECONDS = "0";
   assert.equal((await upload(token, 32000)).status, 429);
-  assert.equal(requests, 2);
+  assert.equal(requests, 3);
   console.log(
     "PASS Hinglish constraints, simulated Chrome capture, WAV, provider success, 402 fallback, manual send, quota and auth",
   );

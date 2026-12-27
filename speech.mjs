@@ -43,7 +43,11 @@ export async function transcribe(req, res) {
     const mode = req.query.mode;
     body.append(
       "language_code",
-      mode === "hinglish" ? "hi-IN" : mode === "english" ? "en-IN" : "unknown",
+      ["hinglish", "roman"].includes(mode)
+        ? "hi-IN"
+        : mode === "english"
+          ? "en-IN"
+          : "unknown",
     );
     body.append(
       "mode",
