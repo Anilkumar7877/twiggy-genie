@@ -110,3 +110,18 @@ if (!process.env.BASE_URL) {
     "PASS signup, duplicate email, login, rotation, profile change, logout",
   );
 }
+const demo = { profile: p, lines: {}, orders: [] };
+assert.equal(chat(demo, "Spicy under ₹300").kind, "preview");
+const id = demo.chatId;
+assert.equal(chat(demo, "yesd").kind, "retry");
+assert.equal(demo.chatId, id);
+assert.equal(demo.orders.length, 0);
+const before = structuredClone(demo.lines);
+const list = chat(demo, "cuisine");
+assert(list.choices.length);
+assert.deepEqual(demo.lines, before);
+assert.equal(chat(demo, list.choices[0]).kind, "preview");
+assert(commerce(demo, "view_cart").total <= 300);
+assert.equal(chat(demo, "yesd").kind, "retry");
+assert.equal(chat(demo, "yes").kind, "placed");
+console.log("PASS confirmation typo and cuisine follow-up");

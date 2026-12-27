@@ -181,6 +181,7 @@ function track(order) {
 async function send(text) {
   if (busy || !text.trim()) return;
   busy = true;
+  feed.querySelector(".choices")?.remove();
   $("send").disabled = true;
   $("prompt").value = "";
   $("intro")?.remove();
@@ -196,7 +197,8 @@ async function send(text) {
         .token;
     const r = await api("chat", { text }, (data) => {
       if (data.call) {
-        summary.textContent = ++calls + " tool calls";
+        summary.textContent =
+          ++calls + (calls === 1 ? " tool call" : " tool calls");
         node(
           details,
           "div",
@@ -206,6 +208,14 @@ async function send(text) {
       scroll();
     });
     render(r.cart);
+    const options =
+      r.choices ||
+      (["preview", "retry", "double"].includes(r.kind) ? ["Yes", "No"] : []);
+    if (options.length) {
+      const group = node(feed, "div", "", "choices");
+      for (const option of options) button(group, option, () => send(option));
+      scroll();
+    }
     if (r.order) track(r.order);
     if (spoken && window.speechSynthesis)
       speechSynthesis.speak(new SpeechSynthesisUtterance(r.reply));

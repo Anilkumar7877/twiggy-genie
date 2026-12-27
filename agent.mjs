@@ -50,7 +50,45 @@ export function chat(u, text) {
           )
         : say(result.message, "double");
     }
+    const pending = u.chatId && u.chatId === u.pending?.confirmation_id;
+    if (pending && /^(?:y|ye|ys|y[eas]{2,4}[a-z]?|yep|yeah|ok|okay)$/.test(s)) {
+      if (Date.now() >= u.pending.expires_at) return preview();
+      return say(
+        `I haven’t placed your ₹${c.total} order. Reply yes to confirm or no to pause.`,
+        "retry",
+      );
+    }
     delete u.chatId;
+    const browsing = u.browsing;
+    delete u.browsing;
+    if (
+      /^(?:(?:show|list)(?: me)? |what )?(?:available )?cuisines?(?: are available)?$/.test(
+        s,
+      )
+    ) {
+      const filters = last ? (u.selection ?? {}) : {};
+      const { restaurants } = call("search_restaurants", filters);
+      const choices = [...new Set(restaurants.map((r) => r.cuisine))].sort();
+      if (!choices.length)
+        return say(
+          "No cuisines match your preferences right now. Try a different budget?",
+        );
+      u.browsing = { choices, filters };
+      return {
+        ...say(
+          `Which cuisine would you like in ${u.profile.city}?${last ? " Your cart is unchanged." : ""}`,
+        ),
+        choices,
+      };
+    }
+    if (/^dish(es)?$/.test(s))
+      return say(
+        "Which dish would you like to find? Try dosa, paneer or fried rice.",
+      );
+    if (s === "budget") {
+      u.awaitBudget = true;
+      return say("What’s your maximum total in rupees?");
+    }
     if (/^(no|nahi|stop)$/.test(s)) {
       delete u.pending;
       return say("Checkout paused. Your cart is saved.", "paused");
@@ -83,10 +121,15 @@ export function chat(u, text) {
       );
       return preview();
     }
-    const quantity = Number(
-      s.match(/(?:order |make it |for |^)(\d+)\b/)?.[1] ||
-        (/\btwo\b/.test(s) ? 2 : /\bthree\b/.test(s) ? 3 : 1),
-    );
+    const budgetReply = u.awaitBudget && /^₹?\d+$/.test(s);
+    delete u.awaitBudget;
+    const cuisine = browsing?.choices.find((name) => name.toLowerCase() === s);
+    const quantity = budgetReply
+      ? 1
+      : Number(
+          s.match(/(?:order |make it |for |^)(\d+)\b/)?.[1] ||
+            (/\btwo\b/.test(s) ? 2 : /\bthree\b/.test(s) ? 3 : 1),
+        );
     if (/make (it|that)|^two$/.test(s)) {
       if (!last) return say("Which dish should I make that quantity?");
       if (
@@ -103,7 +146,9 @@ export function chat(u, text) {
     const swap = /swap|less spicy|instead|milder/.test(s);
     if (swap && !last) return say("Which dish would you like to change?");
     const limit = Number(
-      s.match(/(?:under|below|within|budget|up to)\s*₹?\s*(\d+)/)?.[1] ||
+      (budgetReply && s.replace("₹", "")) ||
+        (cuisine && browsing.filters.max_price) ||
+        s.match(/(?:under|below|within|budget|up to)\s*₹?\s*(\d+)/)?.[1] ||
         (swap ? u.requestLimit : null) ||
         u.profile.budget,
     );
@@ -144,6 +189,8 @@ export function chat(u, text) {
     const source = s.match(/from ([^,]+?)(?:,|$)/)?.[1];
     const spicy = /spicy/.test(s) && !swap && !/not spicy/.test(s);
     if (
+      !budgetReply &&
+      !cuisine &&
       !query &&
       !source &&
       !swap &&
@@ -183,9 +230,15 @@ export function chat(u, text) {
       jain: s.includes("jain"),
       exclude_allergens,
     };
-    const restaurants = call("search_restaurants", filters).restaurants.filter(
-      (r) => !source || r.name.toLowerCase() === source,
-    );
+    if (cuisine)
+      Object.assign(filters, browsing.filters, {
+        query: undefined,
+        dish_only: false,
+      });
+    const restaurants = call(
+      "search_restaurants",
+      cuisine ? { ...filters, cuisine } : filters,
+    ).restaurants.filter((r) => !source || r.name.toLowerCase() === source);
     if (!restaurants.length) {
       if (count > 1)
         return say(
@@ -227,6 +280,7 @@ export function chat(u, text) {
       quantity: count,
       action: adding || swap ? "add" : "replace",
     });
+    u.selection = { ...filters, query: undefined, dish_only: false };
     u.requestLimit = limit;
     return preview();
   } catch (e) {

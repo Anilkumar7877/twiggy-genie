@@ -309,3 +309,19 @@ summary {
     padding: 5px 0 12px;
   }
 }
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choices button {
+  padding: 9px 19px;
+  border-radius: 22px;
+  background: #fffefa;
+  border: 1px solid #e4ccba;
+}
+.choices button:hover,
+.choices button:focus-visible {
+  background: #ffdfc9;
+  color: #762400;
+}

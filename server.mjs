@@ -130,6 +130,9 @@ app.post("/api/profile", async (req, res) => {
   delete user.pending;
   delete user.chatId;
   delete user.requestLimit;
+  delete user.selection;
+  delete user.browsing;
+  delete user.awaitBudget;
   await commit();
   res.json({ ok: true });
 });

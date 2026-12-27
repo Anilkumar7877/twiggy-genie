@@ -14,8 +14,13 @@ try {
   await page.getByText("Spicy under ₹300").click();
   await page.getByText(/Reply yes/).waitFor();
   await page.waitForFunction(() => !document.querySelector("#send").disabled);
-  await page.fill("#prompt", "yes");
+  await page.fill("#prompt", "yesd");
   await page.click("#send");
+  await page.getByText(/haven.t placed/).waitFor();
+  await page.fill("#prompt", "cuisine");
+  await page.click("#send");
+  await page.locator(".choices button").first().click();
+  await page.locator(".choices").getByText("Yes", { exact: true }).click();
   await page
     .locator("#orders")
     .getByText(/PLACED/)
