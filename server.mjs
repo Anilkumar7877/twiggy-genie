@@ -31,12 +31,10 @@ app.post(["/api/signup", "/api/login", "/api/eval/token"], async (req, res) => {
   try {
     res.json(await account(p, login));
   } catch (e) {
-    res
-      .status(400)
-      .json({
-        error:
-          "Could not create session. Check credentials or try another email.",
-      });
+    res.status(400).json({
+      error:
+        "Could not create session. Check credentials or try another email.",
+    });
   }
 });
 app.all("/mcp", (req, res, next) =>
@@ -125,7 +123,18 @@ app.get("/api/events", (req, res) => {
 });
 app.post("/api/profile", async (req, res) => {
   const { user, commit } = res.locals.s;
-  user.profile = profile.parse(req.body);
+  const cityOnly = req.body?.city && Object.keys(req.body).length === 1;
+  user.profile = profile.parse(
+    cityOnly
+      ? {
+          ...user.profile,
+          city: req.body.city,
+          address: undefined,
+          lat: undefined,
+          lng: undefined,
+        }
+      : req.body,
+  );
   user.lines = {};
   delete user.pending;
   delete user.chatId;

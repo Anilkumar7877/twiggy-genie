@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id),
   form = $("settings"),
-  dialog = document.querySelector("dialog"),
+  dialog = form.closest("dialog"),
   feed = $("feed");
 let token = sessionStorage.token,
   current,
@@ -123,8 +123,43 @@ function settings(which) {
   if (auth) form.elements.email.focus();
 }
 $("signup").onclick = () => settings("signup");
-$("edit").onclick = $("locationBtn").onclick = () =>
-  settings(token ? "profile" : "eval/token");
+$("edit").onclick = () => settings(token ? "profile" : "eval/token");
+const picker = $("cityPicker");
+$("cancelCity").onclick = () => picker.close();
+$("locationBtn").onclick = () => {
+  const options = $("cityOptions"),
+    save = $("saveCity");
+  options.replaceChildren();
+  $("cityNote").textContent =
+    "Changing city clears your cart and resets your delivery address.";
+  save.disabled = true;
+  for (const { value } of form.elements.city.options) {
+    const choice = button(options, value, () => {
+      for (const item of options.children)
+        item.setAttribute("aria-pressed", String(item === choice));
+      save.disabled = value === current.profile.city;
+    });
+    choice.setAttribute("aria-pressed", String(value === current.profile.city));
+  }
+  picker.showModal();
+};
+$("saveCity").onclick = async () => {
+  const city = $("cityOptions").querySelector(
+    "[aria-pressed=true]",
+  ).textContent;
+  $("saveCity").disabled = true;
+  try {
+    if (token) await api("profile", { city });
+    else
+      sessionStorage.token = (
+        await api("eval/token", { ...defaults, city })
+      ).token;
+    location.reload();
+  } catch (error) {
+    $("cityNote").textContent = error.message;
+    $("saveCity").disabled = false;
+  }
+};
 $("account").onclick = () =>
   settings(sessionStorage.member ? "profile" : "login");
 $("close").onclick = () => dialog.close();

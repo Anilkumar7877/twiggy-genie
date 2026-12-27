@@ -49,8 +49,40 @@ button {
   font-size: 14px;
   font-weight: 600;
 }
-button:hover {
-  color: #d94714;
+button:enabled:hover {
+  filter: brightness(0.88);
+}
+button:focus-visible {
+  outline: 3px solid #893309;
+  outline-offset: 3px;
+}
+button.primary:enabled:hover,
+#send:enabled:hover,
+#signup:enabled:hover {
+  filter: none;
+  color: white;
+  background: #ac3208;
+}
+#cityOptions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+#cityOptions button {
+  border: 1px solid #ded7ca;
+  border-radius: 14px;
+  background: #fffdf9;
+  padding: 14px 6px;
+}
+#cityOptions button[aria-pressed="true"] {
+  color: #8b2e08;
+  border-color: #d9430c;
+  background: #ffebda;
+}
+#cancelCity {
+  float: right;
+  font-size: 24px;
 }
 button:disabled {
   opacity: 0.45;
@@ -68,9 +100,6 @@ button:disabled {
   background: #d9430c;
   color: white;
   border-color: #d9430c;
-}
-#signup:hover {
-  background: #b33408;
 }
 header button {
   white-space: nowrap;

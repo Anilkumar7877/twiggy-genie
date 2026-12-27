@@ -30,6 +30,11 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth <= 350),
   );
   await page.click("#account");
+  await page.hover("#submitSettings");
+  assert.equal(
+    await page.$eval("#submitSettings", (el) => getComputedStyle(el).color),
+    "rgb(255, 255, 255)",
+  );
   assert.equal(await page.innerText("#formTitle"), "Sign in");
   assert(await page.isHidden("#details"));
   assert(await page.isHidden("#logout"));
@@ -47,12 +52,31 @@ try {
       await page.fill("[name=password]", password);
       await page.click("#submitSettings");
       await page.getByRole("button", { name: "Profile", exact: true }).click();
+      if (path === "signup") {
+        await page.click("#close");
+        await page.click("#locationBtn");
+        await page
+          .getByRole("button", { name: "Hyderabad", exact: true })
+          .click();
+        await page.click("#saveCity");
+        await page
+          .locator("#locationBtn")
+          .filter({ hasText: "Hyderabad" })
+          .waitFor();
+        await page.click("#account");
+      }
+      assert.equal(await page.inputValue("select[name=city]"), "Hyderabad");
       assert(await page.isHidden("#signup"));
       assert(await page.isHidden("#credentials"));
       await page.click("#logout");
       await page.waitForSelector("#signup");
     }
   } else await page.click("#close");
+  await page.click("#locationBtn");
+  assert(await page.isHidden("#settings"));
+  assert.equal(await page.locator("#cityOptions button").count(), 6);
+  await page.click("#cancelCity");
+  console.log("PASS button hover and dedicated city picker");
   await page.setViewportSize({ width: 1300, height: 850 });
   console.log("PASS separate authentication screens");
   await page.fill("#prompt", "Spicy");
