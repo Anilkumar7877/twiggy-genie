@@ -45,8 +45,8 @@ function button(parent, text, fn) {
   return b;
 }
 function render(c) {
-  current = c;
-  const p = c.profile;
+  const p = c.profile || current?.profile || defaults;
+  current = { ...c, profile: p };
   $("locationBtn").textContent = p.city + " ⌄";
   $("account").textContent = sessionStorage.member ? "Profile" : "Sign in";
   $("signup").hidden = !!sessionStorage.member;
@@ -163,11 +163,13 @@ $("saveCity").onclick = async () => {
 $("account").onclick = () =>
   settings(sessionStorage.member ? "profile" : "login");
 $("close").onclick = () => dialog.close();
-const browseDialog = $("browseDialog"),
-  filterForm = $("filterForm"),
+const filterForm = $("filterForm"),
   browseResults = $("browseResults"),
   browseStatus = $("browseStatus");
-$("closeBrowse").onclick = () => browseDialog.close();
+$("resetFilters").onclick = () => {
+  filterForm.reset();
+  runSearch();
+};
 function activeFilters() {
   const f = new FormData(filterForm),
     filters = {};
@@ -250,10 +252,6 @@ async function openMenu(r, filters) {
     browseStatus.textContent = e.message;
   }
 }
-$("browseBtn").onclick = () => {
-  browseDialog.showModal();
-  runSearch();
-};
 filterForm.onsubmit = (e) => {
   e.preventDefault();
   runSearch();
@@ -327,6 +325,10 @@ function track(order) {
   }
   listen().catch(() => {});
 }
+const langPicker = $("langPicker");
+langPicker.value = localStorage.getItem("genieLang") || "auto";
+langPicker.onchange = () =>
+  localStorage.setItem("genieLang", langPicker.value);
 async function send(text) {
   if (busy || activeMic?.finish || !text.trim()) return;
   const readReply = spoken && text === $("prompt").value;
@@ -347,7 +349,7 @@ async function send(text) {
     if (!token)
       sessionStorage.token = token = (await api("eval/token", current.profile))
         .token;
-    const r = await api("chat", { text }, (data) => {
+    const r = await api("chat", { text, lang: langPicker.value }, (data) => {
       if (data.call) {
         summary.textContent =
           ++calls + (calls === 1 ? " tool call" : " tool calls");
@@ -369,8 +371,16 @@ async function send(text) {
       scroll();
     }
     if (r.order) track(r.order);
-    if (readReply && !activeMic && window.speechSynthesis)
-      speechSynthesis.speak(new SpeechSynthesisUtterance(r.reply));
+    if (readReply && window.speechSynthesis) {
+      const utterance = new SpeechSynthesisUtterance(r.reply);
+      utterance.lang = r.lang || "en-IN";
+      const prefix = utterance.lang.split("-")[0];
+      const match = speechSynthesis
+        .getVoices()
+        .find((v) => v.lang.toLowerCase().startsWith(prefix));
+      if (match) utterance.voice = match;
+      speechSynthesis.speak(utterance);
+    }
   } catch (e) {
     answer.textContent = e.message;
     summary.textContent = "Request failed";
@@ -422,11 +432,19 @@ $("voice").onclick = () => {
   if (useCloud) return cloudDictation();
   browserDictation();
 };
-function browserDictation(label = "Listening · auto-detect Hindi & English") {
+function pickTranscript(result) {
+  const alts = Array.from(result, (a) => a.transcript.trim()).filter(Boolean);
+  if (alts.length <= 1) return alts[0] || "";
+  const foodHint =
+    /paneer|biryani|dosa|idli|dal|roti|naan|chole|chaat|manchurian|noodles|rice|spicy|mild|under|rupees|haan|nahi|पनीर|बिरयानी|डोसा|दाल|तीखा|अंडर|ऑर्डर|हाँ|नहीं/i;
+  return alts.find((t) => foodHint.test(t)) || alts[0];
+}
+function browserDictation(label = "Listening · Hindi & English") {
   let prefix = draft.value.trimEnd();
-  let rec;
+  let rec, restartTimer;
   const session = (activeMic = {
     abort() {
+      clearTimeout(restartTimer);
       rec?.abort();
     },
     finish() {
@@ -439,9 +457,10 @@ function browserDictation(label = "Listening · auto-detect Hindi & English") {
   function startRecognition() {
     if (activeMic !== session) return;
     const mic = (rec = new Speech());
-    mic.lang = "en-IN";
+    mic.lang = langPicker.value === "en" ? "en-IN" : "hi-IN";
     mic.continuous = true;
     mic.interimResults = true;
+    mic.maxAlternatives = 3;
     mic.onstart = () => {
       if (activeMic !== session || rec !== mic) return;
       $("voiceBar").classList.add("listening");
@@ -449,13 +468,17 @@ function browserDictation(label = "Listening · auto-detect Hindi & English") {
     };
     mic.onend = () => {
       if (activeMic !== session || rec !== mic) return;
-      // Keep live transcription active after pauses until the user turns mic off.
+      // Delay slightly before restarting so Chrome does not throttle the mic.
       prefix = draft.value.trimEnd();
-      startRecognition();
+      restartTimer = setTimeout(startRecognition, 150);
     };
     mic.onerror = (event) => {
       if (activeMic !== session || rec !== mic) return;
-      if (event.error === "no-speech") return;
+      if (event.error === "no-speech" || event.error === "aborted") return;
+      if (event.error === "network" || event.error === "audio-capture") {
+        $("voiceStatus").textContent = "Reconnecting microphone…";
+        return;
+      }
       stopListening(
         event.error === "not-allowed"
           ? "Allow microphone access to dictate."
@@ -464,9 +487,7 @@ function browserDictation(label = "Listening · auto-detect Hindi & English") {
     };
     mic.onresult = (e) => {
       if (activeMic !== session || rec !== mic) return;
-      const words = Array.from(e.results, (result) =>
-        result[0].transcript.trim(),
-      ).filter(Boolean);
+      const words = Array.from(e.results, pickTranscript).filter(Boolean);
       if (!words.length) return;
       spoken = true;
       const text = [prefix, ...words].filter(Boolean).join(" ");
@@ -483,23 +504,20 @@ function browserDictation(label = "Listening · auto-detect Hindi & English") {
   }
   startRecognition();
 }
-// Capture audio continuously for Sarvam auto-detection and run browser
-// interim text in parallel for instant live feedback in the text box.
-async function pcm16(chunks) {
-  const bytes = await new Blob(chunks).arrayBuffer();
-  const decoder = new OfflineAudioContext(1, 1, 16000);
-  const audio = await decoder.decodeAudioData(bytes);
-  const samples = audio.getChannelData(0).subarray(0, 480000);
-  const view = new DataView(new ArrayBuffer(samples.length * 2));
-  for (let i = 0; i < samples.length; i++)
-    view.setInt16(i * 2, Math.max(-1, Math.min(1, samples[i])) * 32767, true);
+function floatTo16kPcm(samples, inputRate) {
+  const ratio = inputRate / 16000;
+  const outLen = Math.min(480000, Math.floor(samples.length / ratio));
+  const view = new DataView(new ArrayBuffer(outLen * 2));
+  for (let i = 0; i < outLen; i++) {
+    const s = samples[Math.floor(i * ratio)] || 0;
+    view.setInt16(i * 2, Math.max(-1, Math.min(1, s)) * 32767, true);
+  }
   return view.buffer;
 }
 let useCloud = false;
 if (
-  window.MediaRecorder &&
-  navigator.mediaDevices?.getUserMedia &&
-  window.OfflineAudioContext
+  (window.AudioContext || window.webkitAudioContext) &&
+  navigator.mediaDevices?.getUserMedia
 ) {
   fetch("/api/voice")
     .then((r) => r.json())
@@ -517,22 +535,18 @@ async function cloudDictation() {
   let prefix = draft.value.trimEnd();
   const controller = new AbortController();
   let guest,
-    previewBusy = false,
-    offset = 0,
+    busyReq = false,
     previewText = "";
-  async function recognize(body, preview = false) {
+  async function recognize(body) {
     if (!token) {
       guest ??= api("eval/token", current.profile);
       const result = await guest;
       if (session !== activeMic) return;
       sessionStorage.token = token = result.token;
     }
-    const response = await fetch("/api/transcribe", {
+    const response = await fetch("/api/transcribe?lang=" + langPicker.value, {
       method: "POST",
-      signal: AbortSignal.any([
-        controller.signal,
-        AbortSignal.timeout(preview ? 5000 : 16000),
-      ]),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       headers: {
         Authorization: "Bearer " + token,
         "Content-Type": "application/octet-stream",
@@ -542,16 +556,12 @@ async function cloudDictation() {
     if (!response.ok) throw Error();
     return (await response.json()).transcript?.trim();
   }
-  let stream,
-    recorder,
-    backup,
-    rotateTimer,
-    partial = "",
-    finishing = false,
-    rotating = false;
+  let stream, ctx, processor, source, pollTimer;
   const release = () => {
-    clearTimeout(rotateTimer);
-    backup?.abort();
+    clearInterval(pollTimer);
+    processor?.disconnect();
+    source?.disconnect();
+    ctx?.close().catch(() => {});
     stream?.getTracks().forEach((t) => t.stop());
   };
   const session = (activeMic = {
@@ -560,13 +570,7 @@ async function cloudDictation() {
       release();
     },
     finish() {
-      if (!recorder || finishing) return stopListening();
-      finishing = true;
-      $("send").disabled = true;
-      $("voiceStatus").textContent = "Finalizing transcript…";
-      clearTimeout(rotateTimer);
-      recorder.stop();
-      release();
+      stopListening();
     },
   });
   const write = (words) => {
@@ -584,123 +588,78 @@ async function cloudDictation() {
     $("voiceNotice").hidden = true;
     $("voice").title = "Live voice transcription";
     $("voice").hidden = !Speech;
-    if (partial || previewText) {
-      write(partial || previewText);
-      stopListening();
-    } else if (Speech) {
-      stopListening();
-      browserDictation("Listening · browser speech");
-    } else stopListening("Voice unavailable. Please type your message.");
+    stopListening();
+    if (Speech) browserDictation("Listening · browser speech");
+    else if (!previewText)
+      stopListening("Voice unavailable. Please type your message.");
   };
   $("voiceBar").hidden = false;
   $("voiceStatus").textContent = "Starting microphone…";
   $("voice").setAttribute("aria-pressed", "true");
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1 },
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
     });
     if (session !== activeMic) return release();
-    function startSegment() {
-      if (session !== activeMic || finishing) return;
-      const chunks = [];
-      offset = 0;
-      previewText = "";
-      rotating = false;
-      recorder = new MediaRecorder(stream);
-      recorder.ondataavailable = async (e) => {
-        chunks.push(e.data);
-        if (finishing || rotating || session !== activeMic || previewBusy)
-          return;
-        previewBusy = true;
-        try {
-          // Decode with container header intact, upload only new samples.
-          const audio = await pcm16(chunks);
-          if (
-            finishing ||
-            rotating ||
-            session !== activeMic ||
-            audio.byteLength - offset < 32000
-          )
-            return;
-          const start = offset;
-          offset = audio.byteLength;
-          const words = await recognize(audio.slice(start), true);
-          if (!words || finishing || rotating || session !== activeMic) return;
-          previewText = [previewText, words].filter(Boolean).join(" ");
-          write(previewText);
-        } catch {
-          // Some browsers only decode a complete recording. Keep interim text.
-        } finally {
-          previewBusy = false;
-        }
-      };
-      recorder.onerror = fallback;
-      recorder.onstop = async () => {
-        if (session !== activeMic) return;
-        const wasRotating = rotating && !finishing;
-        if (!wasRotating) release();
-        try {
-          const body = await pcm16(chunks);
-          if (session !== activeMic) return;
-          const transcript = await recognize(body);
-          if (!transcript?.trim()) throw Error();
-          if (session !== activeMic) return;
-          write(transcript);
-          if (wasRotating) {
-            prefix = draft.value.trimEnd();
-            partial = "";
-            if (draft.value.length >= draft.maxLength)
-              return stopListening("Message limit reached. Review your draft.");
-            startSegment();
-            return;
-          }
-          stopListening(
-            draft.value.length === draft.maxLength
-              ? "Message limit reached. Review your draft."
-              : "",
-          );
-        } catch {
-          if (wasRotating) {
-            prefix = draft.value.trimEnd();
-            partial = "";
-            startSegment();
-          } else fallback();
-        }
-      };
-      recorder.start(1400);
-      rotateTimer = setTimeout(() => {
-        if (session !== activeMic || finishing || !recorder) return;
-        rotating = true;
-        recorder.stop();
-      }, 25000);
-    }
-    startSegment();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    ctx = new AudioCtx();
+    source = ctx.createMediaStreamSource(stream);
+    processor = ctx.createScriptProcessor(4096, 1, 1);
+    let chunks = [];
+    let totalSamples = 0;
+    let lastSentSamples = 0;
+    processor.onaudioprocess = (e) => {
+      if (session !== activeMic) return;
+      const input = e.inputBuffer.getChannelData(0);
+      chunks.push(new Float32Array(input));
+      totalSamples += input.length;
+    };
+    source.connect(processor);
+    processor.connect(ctx.destination);
     $("voiceBar").classList.add("listening");
     $("voiceStatus").textContent =
-      "Listening · auto-detect Hindi & English · Tap mic to stop";
-    function startBackup() {
-      if (!Speech || finishing || activeMic !== session) return;
-      try {
-        backup = new Speech();
-        backup.lang = "en-IN";
-        backup.continuous = true;
-        backup.interimResults = true;
-        backup.onend = () => {
-          if (!finishing && activeMic === session) startBackup();
-        };
-        backup.onresult = (e) => {
-          if (finishing || activeMic !== session) return;
-          partial = Array.from(e.results, (r) => r[0].transcript.trim())
-            .join(" ")
-            .trim();
-          if (partial && !previewText) write(partial);
-        };
-        backup.start();
-      } catch {
-        backup = null;
+      "Listening · Hindi & English · Tap mic to stop";
+    pollTimer = setInterval(async () => {
+      if (session !== activeMic || busyReq) return;
+      if (totalSamples - lastSentSamples < ctx.sampleRate * 1.1) return;
+      const merged = new Float32Array(totalSamples);
+      let pos = 0;
+      for (const c of chunks) {
+        merged.set(c, pos);
+        pos += c.length;
       }
-    }
-    startBackup();
+      // Skip pure silence to avoid wasted STT requests.
+      let energy = 0;
+      for (let i = lastSentSamples; i < merged.length; i += 8)
+        energy += Math.abs(merged[i]);
+      if (energy / ((merged.length - lastSentSamples) / 8) < 0.002) return;
+      lastSentSamples = totalSamples;
+      busyReq = true;
+      try {
+        const pcm = floatTo16kPcm(merged, ctx.sampleRate);
+        const words = await recognize(pcm);
+        if (words && session === activeMic) {
+          previewText = words;
+          write(previewText);
+        }
+        if (totalSamples / ctx.sampleRate >= 24) {
+          prefix = draft.value.trimEnd();
+          chunks = [];
+          totalSamples = 0;
+          lastSentSamples = 0;
+          previewText = "";
+        }
+      } catch {
+        fallback();
+      } finally {
+        busyReq = false;
+      }
+    }, 600);
   } catch (e) {
     if (activeMic !== session) return;
     if (e.name === "NotAllowedError")
@@ -716,8 +675,12 @@ function finishListening() {
 render({ profile: defaults, items: [], total: 0 });
 if (token)
   api("view_cart", {})
-    .then(render)
+    .then((c) => {
+      render(c);
+      runSearch();
+    })
     .catch((e) => {
       node(feed, "div", e.message, "bot");
       settings("login");
     });
+else runSearch();

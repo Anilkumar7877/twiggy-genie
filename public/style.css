@@ -101,8 +101,18 @@ button:disabled {
   color: white;
   border-color: #d9430c;
 }
-header button {
+header button,
+#langPicker {
   white-space: nowrap;
+}
+#langPicker {
+  border: 1px solid #ded7ca;
+  border-radius: 30px;
+  background: #fffdf9;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 main {
   height: calc(100dvh - 86px);
@@ -222,28 +232,40 @@ b {
   padding-top: 18px;
   line-height: 1.9;
 }
-#edit,
-#browseBtn {
+#edit {
   padding: 8px 0;
   display: block;
 }
-#browseBtn {
-  color: #d94714;
+#catalog {
+  max-width: 1240px;
+  margin: 0 auto 36px;
+  padding: 24px 5% 0;
 }
-#browseDialog {
-  width: min(620px, 94vw);
-  max-height: 88dvh;
-  overflow: auto;
+.catalogHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
 }
-#closeBrowse {
-  float: right;
-  font-size: 25px;
+.catalogHead h2 {
+  margin: 0;
+}
+#resetFilters {
+  border: 1px solid #ded7ca;
+  border-radius: 20px;
+  padding: 7px 14px;
+  background: #fffdf9;
 }
 #filterForm {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 10px 14px;
   align-items: end;
+  background: #fffefa;
+  border: 1px solid #e5dfd3;
+  border-radius: 24px;
+  padding: 18px 20px;
 }
 #filterForm label {
   margin: 0;
@@ -264,17 +286,20 @@ label.check > input {
   width: auto;
 }
 #filterForm .primary {
-  grid-column: 1 / -1;
+  width: auto;
+  padding: 0 22px;
+  margin: 0;
 }
 #browseStatus {
   font-size: 13px;
   color: #756c5f;
-  margin: 8px 0;
+  margin: 12px 0;
+  max-width: none;
 }
 #browseResults {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
 }
 .browseCard {
   border: 1px solid #e5dfd3;
@@ -301,6 +326,9 @@ label.check > input {
 @media (max-width: 540px) {
   #filterForm {
     grid-template-columns: 1fr;
+  }
+  #filterForm .primary {
+    width: 100%;
   }
 }
 .line {

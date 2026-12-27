@@ -13,7 +13,7 @@ flowchart LR
   Server -->|MCP tool handlers| Commerce
   Commerce --> Seed["seed/twiggy_genie_v1 (120 restaurants, 3000 dishes)"]
   Server --> Storage["storage.mjs (.local JSON / Private Vercel Blob)"]
-  Server -.->|Optional PCM WAV| Sarvam["Sarvam Saaras v4 STT"]
+  Server -.->|Optional PCM WAV| Smallest["Smallest AI Pulse STT"]
 ```
 
 ## Request paths

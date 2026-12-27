@@ -15,24 +15,21 @@ assert(
 const original = globalThis.fetch;
 let requests = 0;
 globalThis.fetch = async (url, options) => {
-  if (url !== "https://api.sarvam.ai/speech-to-text")
+  if (!String(url).startsWith("https://api.smallest.ai/waves/v1/stt/"))
     return original(url, options);
   requests++;
-  assert.equal(options.headers["api-subscription-key"], "mock-only");
-  const audio = options.body.get("file");
-  assert.equal(audio.type, "audio/wav");
+  assert.equal(options.headers.authorization, "Bearer mock-only");
+  assert.equal(options.headers["content-type"], "application/octet-stream");
   assert.equal(
-    Buffer.from(await audio.arrayBuffer()).toString("ascii", 0, 4),
+    Buffer.from(options.body).toString("ascii", 0, 4),
     "RIFF",
   );
-  assert.equal(options.body.get("mode"), "translit");
-  assert.equal(options.body.get("language_code"), "unknown");
-  return requests <= 2
-    ? Response.json({ transcript: "teekha dosa" })
+  return requests <= 1
+    ? Response.json({ transcription: "teekha dosa" })
     : new Response(null, { status: 402 });
 };
-process.env.SARVAM_API_KEY = "mock-only";
-process.env.SARVAM_DAILY_SECONDS = "999999";
+process.env.SMALLEST_API_KEY = "mock-only";
+process.env.SMALLEST_DAILY_SECONDS = "999999";
 const upload = (auth, bytes) =>
   fetch(base + "/api/transcribe", {
     method: "POST",
@@ -74,8 +71,8 @@ try {
         () => document.querySelector("#prompt").value === "teekha dosa",
       );
       assert(await page.isVisible("#voiceBar.listening"));
-      console.log("PASS Sarvam live preview while mic is on");
-    } else await page.waitForTimeout(900);
+      console.log("PASS Smallest AI live preview while mic is on");
+    } else await page.waitForTimeout(1600);
     await page.click("#voice");
     await page.waitForFunction(
       () =>
@@ -85,10 +82,10 @@ try {
     assert.equal(await page.inputValue("#prompt"), expected);
     assert.equal(await page.locator(".me").count(), 0);
   }
-  assert.equal(requests, 3);
-  process.env.SARVAM_DAILY_SECONDS = "0";
+  assert.equal(requests, 2);
+  process.env.SMALLEST_DAILY_SECONDS = "0";
   assert.equal((await upload(token, 32000)).status, 429);
-  assert.equal(requests, 3);
+  assert.equal(requests, 2);
   console.log(
     "PASS Hinglish constraints, simulated Chrome capture, WAV, provider success, 402 fallback, manual send, quota and auth",
   );

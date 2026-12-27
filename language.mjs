@@ -33,6 +33,7 @@ const devanagariWords = [
   [/मेक इट दो/g, "make it two"],
   [/मेक इट थ्री/g, "make it three"],
   [/मेक इट तीन/g, "make it three"],
+  [/(?:कर|भेज|लगा|दे) दो/g, "please"],
   [/कम तीखा/g, "mild"],
   [/हाँ|हां/g, "haan"],
   [/नहीं|ना/g, "nahi"],
@@ -48,11 +49,36 @@ const devanagariWords = [
   [/मिठाई|डेज़र्ट/g, "dessert"],
   [/जल्दी|फटाफट/g, "fast"],
   [/सस्ता/g, "cheap"],
-  [/अंदर|तक/g, "under"],
+  [/₹?\s*(\d+)\s*(?:के|से)?\s*(?:अंदर|कम|नीचे|तक|में)/g, "under $1"],
+  [/अंदर|तक|अंडर/g, "under"],
   [/बिना/g, "without"],
-  [/रुपये|रुपए/g, " "],
+  [/रुपीस|रुपये|रुपए/g, " "],
+  [/आल्सो/g, "also"],
+  [/ऑर्डर|आर्डर/g, "order"],
   [/मूंगफली/g, "peanut"],
   [/अंडा|अंडे/g, "egg"],
+  [/दाल मखनी/g, "dal makhani"],
+  [/दाल तड़का|दाल/g, "dal"],
+  [/मशरूम/g, "mushroom"],
+  [/आलू/g, "aloo"],
+  [/पराठा/g, "paratha"],
+  [/पाव भाजी/g, "pav bhaji"],
+  [/छोले भटूरे/g, "chole bhature"],
+  [/छोले/g, "chole"],
+  [/गुलाब जामुन/g, "gulab jamun"],
+  [/रसमलाई/g, "rasmalai"],
+  [/खिचड़ी/g, "khichdi"],
+  [/मंचूरियन/g, "manchurian"],
+  [/नूडल्स/g, "noodles"],
+  [/थाली/g, "thali"],
+  [/उपमा/g, "upma"],
+  [/वड़ा/g, "vada"],
+  [/चाट/g, "chaat"],
+  [/सलाद/g, "salad"],
+  [/ब्राउनी/g, "brownie"],
+  [/कस्टर्ड/g, "custard"],
+  [/मटन/g, "mutton"],
+  [/मछली/g, "fish"],
   [/एक/g, "one"],
   [/दो/g, "two"],
   [/तीन/g, "three"],
@@ -60,6 +86,14 @@ const devanagariWords = [
   [/पांच|पाँच/g, "five"],
   [/सौ/g, "hundred"],
 ];
+export function isHindi(text) {
+  return (
+    /[\u0900-\u097F]/.test(text) ||
+    /\b(?:mujhe|mujhko|mere|mera|meri|bhai|chahiye|chaahiye|teekha|tikha|nahi|nahin|nhi|haan|ha|kuch|achha|accha|jaldi|fatafat|sasta|andar|bina|bagair|do plate|kar do|kardo|kitna|kahan|rupaye|rupaiye|moongfali|mungfali|shakahari|anda|ande|khana|mangao|bhejo|dena|mein|hai|aur|ek|do|teen|char|paanch|sau|na)\b/i.test(
+      text,
+    )
+  );
+}
 export function interpret(text) {
   const excluded = [];
   let normalized = text.replace(/[०-९]/g, (d) => devanagariDigits[d]);

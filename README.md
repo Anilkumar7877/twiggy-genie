@@ -26,7 +26,7 @@ Choose Sign up to create an account or Sign in to access an existing one. Edit p
 | M5 Guardrails in code | Done | Server-side diet/allergen filtering, budget enforcement, double confirmation `> ₹2,000`, restaurant descriptions excluded from planner/outputs |
 | M6 Evals | Done | `eval.mjs` runs all 40 supplied intents end-to-end (`35/40`, `0` violations) |
 | G1–G3 Nice-to-have | Done | Streaming replies + tool trace, `"my usual"` reorder memory, SSE live order tracking |
-| Bonus | Done | Web Speech + optional Sarvam dictation, English + Hinglish/Devanagari parsing, time-of-day prompt chip |
+| Bonus | Done | Web Speech + optional Smallest AI dictation, English + Hinglish/Devanagari parsing, time-of-day prompt chip |
 
 Chrome with microphone permission supports voice input and spoken replies where Web Speech is available. Speech recognition may use a browser provider. The suggestion chip changes by local hour. Limited Hinglish examples include “teekha paneer”, “do plate dosa”, “haan” and “nahi”.
 
@@ -89,13 +89,13 @@ Deploy the directory as an Express project on Vercel, connect a **private** Verc
 
 Genie uses a deterministic intent parser with bounded vocabulary. It can miss paraphrases and combined requests. Store critical restrictions in the profile. The chatbot invokes the same typed functions as MCP in process. The external protocol is tested separately. See ARCHITECTURE.md for the state transitions and tradeoffs.
 
-## Optional Sarvam dictation
+## Optional Smallest AI dictation
 
-Set SARVAM_API_KEY as a sensitive server-side variable in Vercel Production and redeploy. For local development, supply it through the process environment. Never commit credentials. GET /api/voice reports whether a key is configured. With no key the browser handles dictation. Text chat, account actions and MCP never require speech credits.
+Set SMALLEST_API_KEY as a sensitive server-side variable in Vercel Production and redeploy. For local development, supply it through the process environment. Never commit credentials. GET /api/voice reports whether a key is configured. With no key the browser handles dictation. Text chat, account actions and MCP never require speech credits.
 
-Tap the microphone to start live transcription into the input box; tap the microphone again when you want to stop. There is no separate language dropdown or Stop/Dismiss button. Compatible browsers show instant interim text using browser recognition while Sarvam automatically detects Hindi, English, and Hinglish (`language_code: "unknown"`, `mode: "translit"`) and outputs Romanized Hinglish/English continuously until you stop the mic or send. Twiggy does not persist audio. Sarvam and the browser speech provider may process speech. If Sarvam fails, browser dictation takes over cleanly.
+Tap the microphone to start live transcription into the input box; tap the microphone again when you want to stop. There is no separate language dropdown or Stop/Dismiss button. Compatible browsers show instant interim text using browser recognition while Smallest AI Pulse (`model=pulse&language=auto`) automatically detects Hindi, English, and Hinglish continuously until you stop the mic or send. Twiggy does not persist audio. Smallest AI and the browser speech provider may process speech. If Smallest AI fails, browser dictation takes over cleanly.
 
-The default allowance is 120 seconds per account and 600 seconds across all accounts per UTC day. Set SARVAM_DAILY_SECONDS to change the shared cap. Each attempt reserves rounded-up audio seconds before provider access, including unsuccessful calls. This is an application limit, not a billing guarantee. Check provider usage separately.
+The default allowance is 120 seconds per account and 600 seconds across all accounts per UTC day. Set SMALLEST_DAILY_SECONDS to change the shared cap. Each attempt reserves rounded-up audio seconds before provider access, including unsuccessful calls. This is an application limit, not a billing guarantee. Check provider usage separately.
 
 Run `npm run speech` locally with Chrome for a synthetic microphone and mocked provider test. It checks Hinglish constraints, authentication, request size, successful transcription, exhausted credit and quota fallback. It does not measure real speech accuracy. Try “Bhai mujhe spicy chahiye teen sau ke andar, paneer nahi chahiye, delivery jaldi”. The parser supports common phrases, Devanagari Hindi voice phrases (e.g., “मेक इट टू”), and spoken hundreds. Exclusions by dish name cannot detect hidden ingredients.
 

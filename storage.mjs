@@ -105,7 +105,9 @@ export async function reserveSpeech(session, seconds) {
   const day = Math.floor(Date.now() / 86400000);
   const key = "speech-quota";
   const id = hash(session);
-  const limit = Number(process.env.SARVAM_DAILY_SECONDS ?? 600);
+  const limit = Number(
+    process.env.SMALLEST_DAILY_SECONDS ?? process.env.SARVAM_DAILY_SECONDS ?? 600,
+  );
   if (!Number.isFinite(limit)) return false;
   for (let attempt = 0; attempt < 3; attempt++) {
     const record = await read(key);

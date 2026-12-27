@@ -16,10 +16,10 @@ export function wav(pcm) {
   header.writeUInt16LE(16, 34);
   header.write("data", 36);
   header.writeUInt32LE(pcm.length, 40);
-  return new Blob([header, pcm], { type: "audio/wav" });
+  return Buffer.concat([header, pcm]);
 }
 export async function transcribe(req, res) {
-  const key = process.env.SARVAM_API_KEY;
+  const key = process.env.SMALLEST_API_KEY;
   const pcm = req.body;
   if (!key) return res.sendStatus(503);
   if (
@@ -37,20 +37,25 @@ export async function transcribe(req, res) {
       ))
     )
       return res.sendStatus(429);
-    const body = new FormData();
-    body.append("file", wav(pcm), "order.wav");
-    body.append("model", "saaras:v4");
-    // Auto-detect Hindi, English, and Hinglish and output Romanized Hinglish/English.
-    body.append("language_code", "unknown");
-    body.append("mode", "translit");
-    const response = await fetch("https://api.sarvam.ai/speech-to-text", {
-      method: "POST",
-      headers: { "api-subscription-key": key },
-      body,
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) return res.sendStatus(503);
-    const { transcript } = await response.json();
+    const lang = req.query.lang === "en" ? "en" : "hi";
+    const response = await fetch(
+      `https://api.smallest.ai/waves/v1/stt/?model=pulse&language=${lang}`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${key}`,
+          "content-type": "application/octet-stream",
+        },
+        body: wav(pcm),
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (!response.ok) {
+      console.error("Smallest AI STT error:", response.status);
+      return res.sendStatus(503);
+    }
+    const data = await response.json();
+    const transcript = data.transcription ?? data.transcript;
     if (typeof transcript !== "string" || !transcript.trim())
       return res.sendStatus(422);
     res.json({ transcript: transcript.trim() });

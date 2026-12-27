@@ -1,17 +1,45 @@
 import { commerce } from "./commerce.mjs";
-import { interpret } from "./language.mjs";
-export function chat(u, text) {
+import { interpret, isHindi } from "./language.mjs";
+export function chat(u, text, lang = "auto") {
   const trace = [];
+  const hindi = lang === "hi" || (lang !== "en" && isHindi(text));
   const original = structuredClone(u.lines);
   const call = (name, args = {}) => {
     trace.push({ name, args: name === "place_order" ? {} : args });
     return commerce(u, name, args);
   };
+  const hindiReply = (reply, kind, order) => {
+    if (kind === "preview" && u.pending) {
+      const c = commerce(u, "view_cart");
+      const list = c.items.map((d) => `${d.quantity} × ${d.name}`).join(", ");
+      return `${list} · ₹${c.total} · ${c.eta_minutes} मिनट। ${
+        u.pending.requires_double_confirmation
+          ? "इसके लिए दो बार कन्फर्मेशन चाहिए। "
+          : ""
+      }क्या यह ऑर्डर करें? हाँ बोलें या लिखें।`;
+    }
+    if (kind === "placed" && order)
+      return `₹${order.total} का ऑर्डर हो गया है। मैं यहाँ स्टेटस ट्रैक करूँगी।`;
+    if (kind === "double")
+      return "यह ऑर्डर ₹2,000 से ज़्यादा है। कृपया दोबारा हाँ बोलकर कन्फर्म करें।";
+    if (kind === "retry")
+      return "मैंने अभी ऑर्डर नहीं किया है। कन्फर्म करने के लिए हाँ बोलें या रोकने के लिए ना।";
+    if (kind === "paused") return "ऑर्डर रोक दिया गया है। आपका कार्ट सेव है।";
+    if (kind === "status" && order)
+      return `ऑर्डर स्टेटस · ${order.status.replaceAll("_", " ")}`;
+    if (kind === "edit") return "कार्ट अपडेट हो गया है।";
+    if (kind === "refusal")
+      return "यह आपकी पसंद, एलर्जी या बजट में फिट नहीं बैठता। कुछ और चुनें?";
+    if (reply.includes("cuisine"))
+      return `${u.profile.city} में आप कौन सा कुज़ीन पसंद करेंगे?`;
+    return "आप क्या ऑर्डर करना चाहेंगे? कोई डिश, कुज़ीन या बजट बताएं।";
+  };
   const say = (reply, kind = "question", order) => ({
-    reply,
+    reply: hindi ? hindiReply(reply, kind, order) : reply,
     kind,
     trace,
     order,
+    lang: hindi ? "hi-IN" : "en-IN",
   });
   const { phrase, excluded } = interpret(text);
   const s = phrase
@@ -39,7 +67,11 @@ export function chat(u, text) {
   try {
     const c = call("view_cart"),
       last = c.items.at(-1);
-    if (/^(yes|yes please|haan|ha|confirm|place order)$/.test(s)) {
+    if (
+      /^(?:(?:yes|haan|ha)(?:\s+(?:yes|haan|ha|please|ji))*|yes please|confirm|place order)$/.test(
+        s,
+      )
+    ) {
       if (!u.chatId || u.chatId !== u.pending?.confirmation_id)
         return last ? preview() : say("What would you like to order?");
       const result = call("place_order", { confirmation_id: u.chatId });
@@ -192,7 +224,7 @@ export function chat(u, text) {
       swap && !/\bfor (?:a )?(?:dosa|rice|biryani)/.test(s)
         ? undefined
         : s.match(
-            /\bd\d{4}\b|chicken biryani|paneer biryani|egg fried rice|prawn curry|masala dosa|fried rice|chicken|paneer|dosa|idli|biryani|rice|noodles|thali|salad|dessert|chinese|south indian|north indian|healthy|street food|seafood|chikki|dal makhani|gulab jamun|pav bhaji|upma|fish|chaat|vada|bhature/,
+            /\bd\d{4}\b|chicken biryani|paneer biryani|egg fried rice|prawn curry|masala dosa|fried rice|dal makhani|gulab jamun|pav bhaji|chole bhature|chicken|paneer|dosa|idli|biryani|rice|noodles|thali|salad|dessert|chinese|south indian|north indian|healthy|street food|seafood|chikki|upma|fish|chaat|vada|bhature|dal|manchurian|khichdi|paratha|chole|dabeli|bhel|custard|brownie|roll|aloo|mutton|prawn|crab/,
           )?.[0];
     const source = s.match(/from ([^,]+?)(?:,|$)/)?.[1];
     const spicy = /spicy/.test(s) && !swap && !/not spicy/.test(s);
@@ -211,7 +243,7 @@ export function chat(u, text) {
     )
       return say("What sounds good — a cuisine, dish or budget?");
     const count = swap ? last.quantity : quantity;
-    const adding = /^add\b/.test(s);
+    const adding = /^(?:add|also)\b|\balso want\b/.test(s);
     const filters = {
       exclude_names: excluded,
       query,

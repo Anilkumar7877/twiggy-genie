@@ -125,10 +125,28 @@ assert(commerce(demo, "view_cart").total <= 300);
 assert.equal(chat(demo, "yesd").kind, "retry");
 assert.equal(chat(demo, "yes").kind, "placed");
 const hindi = { profile: { ...p, budget: 1500 }, lines: {}, orders: [] };
-assert.equal(chat(hindi, "paneer").kind, "preview");
+const hindiReply = chat(hindi, "paneer chahiye");
+assert.equal(hindiReply.kind, "preview");
+assert.equal(hindiReply.lang, "hi-IN");
+assert(hindiReply.reply.includes("मिनट"));
+assert.equal(chat(hindi, "paneer chahiye", "en").lang, "en-IN");
+assert.equal(chat(hindi, "paneer", "hi").lang, "hi-IN");
 assert.equal(chat(hindi, "मेक इट टू").kind, "preview");
 assert.equal(commerce(hindi, "view_cart").items[0].quantity, 2);
 assert.equal(chat(hindi, "Na.").kind, "paused");
 assert.equal(chat(hindi, "4+ stars dosa").kind, "preview");
 assert(commerce(hindi, "view_cart").items[0].name.toLowerCase().includes("dosa"));
+const hindiOrder = { profile: p, lines: {}, orders: [] };
+assert.equal(
+  chat(
+    hindiOrder,
+    "मुझे पनीर खाना है ₹300 के अंदर और वह जल्दी आना चाहिए इस आर्डर कर दो",
+  ).kind,
+  "preview",
+);
+const hindiCart = commerce(hindiOrder, "view_cart");
+assert.equal(hindiCart.items[0].quantity, 1);
+assert(hindiCart.total <= 300);
+assert.equal(chat(hindiOrder, "हां हां").kind, "placed");
+assert.equal(chat(hindiOrder, "आई वांट टू ऑर्डर दाल तड़का").kind, "preview");
 console.log("PASS confirmation typo, cuisine follow-up, Hindi/Devanagari, Na pause and rating");

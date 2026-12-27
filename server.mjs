@@ -39,7 +39,7 @@ app.post(["/api/signup", "/api/login", "/api/eval/token"], async (req, res) => {
   }
 });
 app.get("/api/voice", (req, res) =>
-  res.json({ enabled: !!process.env.SARVAM_API_KEY }),
+  res.json({ enabled: !!process.env.SMALLEST_API_KEY }),
 );
 app.all("/mcp", (req, res, next) =>
   req.method === "POST" ? next() : res.sendStatus(405),
@@ -98,6 +98,7 @@ app.post("/api/chat", async (req, res) => {
   const result = chat(
     user,
     z.string().trim().min(1).max(500).parse(req.body.text),
+    z.enum(["auto", "en", "hi"]).optional().parse(req.body.lang),
   );
   await commit();
   res.type("application/x-ndjson");
@@ -174,5 +175,9 @@ function message(e) {
 }
 app.use((e, req, res, next) => res.status(400).json({ error: message(e) }));
 export default app;
-if (!process.env.TESTING && !process.env.VERCEL)
-  app.listen(process.env.PORT || 3210, "127.0.0.1");
+if (!process.env.TESTING && !process.env.VERCEL) {
+  const port = process.env.PORT || 3210;
+  app.listen(port, "127.0.0.1", () =>
+    console.log(`Twiggy Genie listening on http://127.0.0.1:${port}`),
+  );
+}
