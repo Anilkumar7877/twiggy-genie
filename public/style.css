@@ -1,0 +1,311 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #fbf8f1;
+  color: #282319;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+header,
+main {
+  max-width: 1240px;
+  margin: auto;
+  padding: 0 5%;
+  display: flex;
+  gap: 20px;
+}
+header {
+  height: 86px;
+  align-items: center;
+  border-bottom: 1px solid #e5dfd3;
+}
+strong {
+  font: bold 28px Arial;
+  letter-spacing: -1.6px;
+  margin-right: auto;
+}
+strong span,
+em,
+strong i,
+#edit {
+  color: #d94714;
+}
+strong i {
+  font: italic 29px Georgia;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+}
+button {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+button:hover {
+  color: #d94714;
+}
+button:disabled {
+  opacity: 0.45;
+}
+#account,
+#ideas button,
+#logout {
+  border: 1px solid #ded7ca;
+  padding: 10px 17px;
+  border-radius: 30px;
+  background: #fffdf9;
+}
+main {
+  height: calc(100dvh - 86px);
+  padding-block: 32px;
+  gap: 5%;
+}
+section {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#feed {
+  overflow: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px 6px 22px;
+}
+#intro {
+  text-align: center;
+  margin: auto;
+}
+h1 {
+  font: normal clamp(42px, 5.3vw, 76px)/0.99 Georgia;
+  letter-spacing: -0.055em;
+  margin: 14px 0 22px;
+}
+p {
+  max-width: 415px;
+  color: #756c5f;
+  margin: 10px auto 24px;
+}
+#ideas {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  max-width: 450px;
+  margin: auto;
+}
+#ideas button:hover {
+  border-color: #ed8a61;
+}
+#compose,
+aside,
+dialog {
+  background: #fffefa;
+  border: 1px solid #e5dfd3;
+  border-radius: 24px;
+  padding: 25px;
+}
+#compose {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px 10px 22px;
+  box-shadow: 0 6px 20px #4025060a;
+  align-items: center;
+}
+#prompt {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+}
+#compose:focus-within {
+  border-color: #ec7543;
+}
+#send,
+.primary {
+  border-radius: 50%;
+  color: white;
+  background: #df4811;
+  width: 44px;
+  height: 44px;
+  font-size: 25px;
+}
+small {
+  display: block;
+  text-align: center;
+  margin-top: 10px;
+  color: #776e61;
+  font-size: 12px;
+}
+aside {
+  width: 32%;
+  overflow: auto;
+  align-self: flex-start;
+  max-height: 100%;
+}
+h2 {
+  font: normal 29px Georgia;
+  letter-spacing: -1px;
+  margin: 0 0 20px;
+}
+b {
+  float: right;
+  font: 600 14px system-ui;
+  background: #ffebd9;
+  padding: 6px 12px;
+  border-radius: 30px;
+}
+.empty {
+  text-align: center;
+  color: #746954;
+  padding: 44px 0 64px;
+}
+.empty svg {
+  display: block;
+  margin: 0 auto 18px;
+}
+#prefs,
+#orders:not(:empty),
+#total:not(:empty) {
+  border-top: 1px dashed #d6cebf;
+  margin-top: 20px;
+  padding-top: 18px;
+  line-height: 1.9;
+}
+#edit {
+  padding: 8px 0;
+}
+.line {
+  padding: 12px 0;
+}
+.line button {
+  background: #f4efe5;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  margin: 6px;
+}
+dialog {
+  width: min(420px, 94vw);
+}
+dialog::backdrop {
+  background: #24190866;
+}
+label {
+  display: block;
+  margin: 12px 0;
+  font-size: 13px;
+}
+label > * {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #ddd5ca;
+  border-radius: 10px;
+  font-size: 16px;
+}
+#close {
+  float: right;
+  font-size: 25px;
+}
+.primary {
+  font-size: 15px;
+  border-radius: 22px;
+  width: 100%;
+  margin: 8px 0;
+}
+#error {
+  color: #b32b09;
+  margin: 4px 0;
+}
+.me,
+.bot {
+  max-width: 87%;
+  padding: 15px 20px;
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+}
+.me {
+  align-self: flex-end;
+  background: #ffdfc9;
+}
+.bot {
+  background: white;
+  align-self: flex-start;
+}
+.bot:before {
+  content: "✳ Genie";
+  color: #d94714;
+  display: block;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+details {
+  font: 12px/1.7 monospace;
+  color: #706655;
+  overflow-wrap: anywhere;
+}
+summary {
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  header {
+    height: 68px;
+    gap: 6px;
+  }
+  strong,
+  strong i {
+    font-size: 21px;
+  }
+  button,
+  #account,
+  #ideas button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  main {
+    display: block;
+    height: auto;
+    padding-block: 12px;
+  }
+  section {
+    height: calc(100dvh - 140px);
+    min-height: 480px;
+  }
+  aside {
+    width: 100%;
+    margin-top: 14px;
+    padding: 16px;
+  }
+  #intro svg {
+    width: 96px;
+    height: 84px;
+  }
+  h1 {
+    margin: 5px 0 12px;
+  }
+  p {
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+  #prompt {
+    font-size: 16px;
+  }
+  #ideas {
+    max-width: 325px;
+  }
+  #compose {
+    padding: 7px 8px 7px 12px;
+  }
+  #feed {
+    padding: 5px 0 12px;
+  }
+}
