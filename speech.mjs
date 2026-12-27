@@ -40,8 +40,8 @@ export async function transcribe(req, res) {
     const body = new FormData();
     body.append("file", wav(pcm), "order.wav");
     body.append("model", "saaras:v4");
-    // Use a language hint for short phrases and request Latin-script output.
-    body.append("language_code", req.query.language === "en-IN" ? "en-IN" : "hi-IN");
+    // Detect the spoken language and keep the transcript in Latin script.
+    body.append("language_code", "unknown");
     body.append("mode", "translit");
     const response = await fetch("https://api.sarvam.ai/speech-to-text", {
       method: "POST",

@@ -26,7 +26,7 @@ globalThis.fetch = async (url, options) => {
     "RIFF",
   );
   assert.equal(options.body.get("mode"), "translit");
-  assert.equal(options.body.get("language_code"), "hi-IN");
+  assert.equal(options.body.get("language_code"), "unknown");
   return requests <= 2
     ? Response.json({ transcript: "mujhe paneer khana hai" })
     : new Response(null, { status: 402 });
@@ -64,7 +64,7 @@ try {
   });
   await page.goto(base);
   await page.waitForSelector("#voiceNotice");
-  assert.equal(await page.locator("#speechMode, #stopVoice").count(), 0);
+  assert.equal(await page.locator("#dictationLanguage, #speechMode, #stopVoice").count(), 0);
   for (const expected of ["mujhe paneer khana hai", "browser draft"]) {
     await page.fill("#prompt", "");
     await page.click("#voice");
