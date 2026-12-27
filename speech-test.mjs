@@ -26,9 +26,9 @@ globalThis.fetch = async (url, options) => {
     "RIFF",
   );
   assert.equal(options.body.get("mode"), "translit");
-  assert.equal(options.body.get("language_code"), "unknown");
+  assert.equal(options.body.get("language_code"), "hi-IN");
   return requests <= 2
-    ? Response.json({ transcript: "teekha dosa" })
+    ? Response.json({ transcript: "mujhe paneer khana hai" })
     : new Response(null, { status: 402 });
 };
 process.env.SARVAM_API_KEY = "mock-only";
@@ -65,13 +65,13 @@ try {
   await page.goto(base);
   await page.waitForSelector("#voiceNotice");
   assert.equal(await page.locator("#speechMode, #stopVoice").count(), 0);
-  for (const expected of ["teekha dosa", "browser draft"]) {
+  for (const expected of ["mujhe paneer khana hai", "browser draft"]) {
     await page.fill("#prompt", "");
     await page.click("#voice");
     await page.waitForSelector("#voiceBar.listening");
-    if (expected === "teekha dosa") {
+    if (expected === "mujhe paneer khana hai") {
       await page.waitForFunction(
-        () => document.querySelector("#prompt").value === "teekha dosa",
+        () => document.querySelector("#prompt").value === "mujhe paneer khana hai",
       );
       assert(await page.isVisible("#voiceBar.listening"));
       console.log("PASS Sarvam live preview while mic is on");
@@ -95,3 +95,4 @@ try {
 } finally {
   await browser.close();
 }
+

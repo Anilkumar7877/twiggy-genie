@@ -93,7 +93,7 @@ Genie uses a deterministic intent parser with bounded vocabulary. It can miss pa
 
 Set SARVAM_API_KEY as a sensitive server-side variable in Vercel Production and redeploy. For local development, supply it through the process environment. Never commit credentials. GET /api/voice reports whether a key is configured. With no key the browser handles dictation. Text chat, account actions and MCP never require speech credits.
 
-Tap the microphone to start live transcription into the input box; tap the microphone again when you want to stop. There is no separate language dropdown or Stop/Dismiss button. Compatible browsers show instant interim text using browser recognition while Sarvam automatically detects Hindi, English, and Hinglish (`language_code: "unknown"`, `mode: "translit"`) and outputs Romanized Hinglish/English continuously until you stop the mic or send. Twiggy does not persist audio. Sarvam and the browser speech provider may process speech. If Sarvam fails, browser dictation takes over cleanly.
+Tap the microphone to start live transcription into the input box; tap the microphone again when you want to stop. Hindi / Hinglish is the default voice language. Choose English for English dictation. Compatible browsers show instant interim text using browser recognition while Sarvam uses the selected language hint and Roman transliteration and outputs Romanized Hinglish/English continuously until you stop the mic or send. Twiggy does not persist audio. Sarvam and the browser speech provider may process speech. If Sarvam fails, browser dictation takes over cleanly.
 
 The default allowance is 120 seconds per account and 600 seconds across all accounts per UTC day. Set SARVAM_DAILY_SECONDS to change the shared cap. Each attempt reserves rounded-up audio seconds before provider access, including unsuccessful calls. This is an application limit, not a billing guarantee. Check provider usage separately.
 
@@ -103,5 +103,6 @@ Run `npm run speech` locally with Chrome for a synthetic microphone and mocked p
 
 - **Runtime agent:** Zero external LLM API calls (`$0` model cost); Genie uses deterministic intent and Hinglish/Devanagari normalization in `language.mjs` + `agent.mjs` backed by the same Zod-validated handlers as `/mcp`.
 - **Development assistance:** Used AI coding assistants for initial scaffolding, Playwright/MCP verification scripts, debugging Vercel Blob ETag retries (`storage.mjs`), adding the Browse & filter UI modal, and reviewing submission documentation (`README.md`, `ARCHITECTURE.md`, `.env.example`). Every change was verified locally against `npm test`, `npm run eval`, `npm run browser`, and `npm run speech`.
+
 
 

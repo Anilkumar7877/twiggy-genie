@@ -395,6 +395,9 @@ $("timely").textContent =
 $("ideas").onclick = (e) => {
   if (e.target.tagName === "BUTTON") send(e.target.textContent);
 };
+const dictationLanguage = $("dictationLanguage");
+dictationLanguage.value = localStorage.getItem("dictationLanguage") === "en-IN" ? "en-IN" : "hi-IN";
+dictationLanguage.onchange = () => localStorage.setItem("dictationLanguage",dictationLanguage.value);
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 $("voice").hidden = !Speech;
 let activeMic;
@@ -439,7 +442,7 @@ function browserDictation(label = "Listening · auto-detect Hindi & English") {
   function startRecognition() {
     if (activeMic !== session) return;
     const mic = (rec = new Speech());
-    mic.lang = "en-IN";
+    mic.lang = dictationLanguage.value;
     mic.continuous = true;
     mic.interimResults = true;
     mic.onstart = () => {
@@ -527,7 +530,7 @@ async function cloudDictation() {
       if (session !== activeMic) return;
       sessionStorage.token = token = result.token;
     }
-    const response = await fetch("/api/transcribe", {
+    const response = await fetch("/api/transcribe?language="+dictationLanguage.value, {
       method: "POST",
       signal: AbortSignal.any([
         controller.signal,
@@ -677,12 +680,12 @@ async function cloudDictation() {
     startSegment();
     $("voiceBar").classList.add("listening");
     $("voiceStatus").textContent =
-      "Listening · auto-detect Hindi & English · Tap mic to stop";
+      "Listening · Tap mic to stop";
     function startBackup() {
       if (!Speech || finishing || activeMic !== session) return;
       try {
         backup = new Speech();
-        backup.lang = "en-IN";
+        backup.lang = dictationLanguage.value;
         backup.continuous = true;
         backup.interimResults = true;
         backup.onend = () => {
@@ -721,3 +724,4 @@ if (token)
       node(feed, "div", e.message, "bot");
       settings("login");
     });
+
