@@ -233,7 +233,7 @@ function track(order) {
   listen().catch(() => {});
 }
 async function send(text) {
-  if (busy || !text.trim()) return;
+  if (busy || activeMic?.finish || !text.trim()) return;
   const readReply = spoken && text === $("prompt").value;
   spoken = false;
   stopListening();
@@ -281,7 +281,7 @@ async function send(text) {
     summary.textContent = "Request failed";
   }
   busy = false;
-  $("send").disabled = false;
+  $("send").disabled = !!activeMic?.finish;
   scroll();
 }
 $("compose").onsubmit = (e) => {
@@ -305,6 +305,8 @@ $("voice").hidden = !Speech;
 let activeMic;
 const draft = $("prompt");
 function stopListening(message = "") {
+  $("send").disabled = busy;
+  $("speechMode").disabled = false;
   const mic = activeMic;
   activeMic = null;
   mic?.abort();
@@ -411,7 +413,14 @@ if (
     })
     .catch(() => {});
 }
+const modePicker = $("speechMode");
+modePicker.value = localStorage.getItem("speechMode") || "hinglish";
+modePicker.onchange = () =>
+  localStorage.setItem("speechMode", modePicker.value);
 async function cloudDictation() {
+  const mode = modePicker.value;
+  modePicker.disabled = true;
+  $("send").disabled = true;
   const prefix = draft.value.trimEnd();
   const controller = new AbortController();
   let stream,
@@ -489,7 +498,7 @@ async function cloudDictation() {
           if (session !== activeMic) return;
           sessionStorage.token = token = guest.token;
         }
-        const response = await fetch("/api/transcribe", {
+        const response = await fetch("/api/transcribe?mode=" + mode, {
           method: "POST",
           signal,
           headers: {

@@ -25,7 +25,8 @@ globalThis.fetch = async (url, options) => {
     Buffer.from(await audio.arrayBuffer()).toString("ascii", 0, 4),
     "RIFF",
   );
-  assert.equal(options.body.get("mode"), "translit");
+  assert.equal(options.body.get("mode"), "translate");
+  assert.equal(options.body.get("language_code"), "hi-IN");
   return requests === 1
     ? Response.json({ transcript: "teekha dosa" })
     : new Response(null, { status: 402 });

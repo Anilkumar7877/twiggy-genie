@@ -438,3 +438,10 @@ summary {
     animation: none;
   }
 }
+#speechMode {
+  color: #883408;
+  background: #fff0dc;
+  border-radius: 12px;
+  padding: 6px;
+  font-weight: 600;
+}

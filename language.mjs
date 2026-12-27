@@ -20,6 +20,13 @@ export function interpret(text) {
   const excluded = [];
   const phrase = text
     .toLowerCase()
+    .replace(/\b(?:t[ie]+kh[iaey]+|chatpata|masaledar)\b/g, "spicy")
+    .replace(/\b(?:cottage cheese|panir|paneer)\b/g, "paneer")
+    .replace(
+      /\b(?:i (?:do not|don't) want|do not add|don't add|do not include|don't include)\s+(?:any )?/g,
+      "without ",
+    )
+    .replace(/\b(?:less than|up to|not more than|no more than)\b/g, "under")
     .replace(/\b(\w+) (?:sau|so|hundred)\b/g, (all, n) =>
       Number.isInteger(hundreds[n]) ? String(hundreds[n] * 100) : all,
     )
