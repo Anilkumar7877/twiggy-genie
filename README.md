@@ -70,3 +70,13 @@ Failures were #5 (ten paneer biryanis in Pune with ₹400, refused before double
 Deploy the directory as an Express project on Vercel, connect a **private** Vercel Blob store to production with BLOB_READ_WRITE_TOKEN, and run `vercel --prod`. No scheduled job is required. Use a dedicated test profile. This demo lacks production rate limiting, guest cleanup, email verification and password recovery. Do not use real delivery or medical information. The seed cannot establish real-world food safety.
 
 Genie uses a deterministic intent parser with bounded vocabulary. It can miss paraphrases and combined requests. Store critical restrictions in the profile. The chatbot invokes the same typed functions as MCP in process. The external protocol is tested separately. See ARCHITECTURE.md for the state transitions and tradeoffs.
+
+## Optional Sarvam dictation
+
+Set SARVAM_API_KEY as a sensitive server-side variable in Vercel Production and redeploy. For local development, supply it through the process environment. Never commit credentials. GET /api/voice reports whether a key is configured. With no key the browser handles dictation. Text chat, account actions and MCP never require speech credits.
+
+Tap the microphone, speak, tap Stop, review the draft, then send manually. Compatible browsers show interim text using browser recognition. When enabled, the app also captures up to 30 seconds of audio and sends 16 kHz mono PCM to authenticated POST /api/transcribe. The server wraps it in WAV and requests [Saaras v4](https://docs.sarvam.ai/api-reference/speech-to-text/transcribe) with automatic language detection and Roman transliteration. Twiggy does not persist audio. Sarvam and the browser speech provider may process speech. If Sarvam fails, the existing browser draft stays editable or you can tap the mic to repeat.
+
+The default allowance is 120 seconds per account and 600 seconds across all accounts per UTC day. Set SARVAM_DAILY_SECONDS to change the shared cap. Each attempt reserves rounded-up audio seconds before provider access, including unsuccessful calls. This is an application limit, not a billing guarantee. Check provider usage separately.
+
+Run `npm run speech` locally with Chrome for a synthetic microphone and mocked provider test. It checks Hinglish constraints, authentication, request size, successful transcription, exhausted credit and quota fallback. It does not measure real speech accuracy. Try “Bhai mujhe spicy chahiye teen sau ke andar, paneer nahi chahiye, delivery jaldi”. The parser supports common phrases and spoken hundreds. Exclusions by dish name cannot detect hidden ingredients.

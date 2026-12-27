@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { specs, commerce, profile } from "./commerce.mjs";
 import { account, session } from "./storage.mjs";
 import { chat } from "./agent.mjs";
+import { transcribe } from "./speech.mjs";
 const app = express();
 app.disable("x-powered-by");
 app.use(express.static("public"), express.json({ limit: "12kb" }));
@@ -37,6 +38,9 @@ app.post(["/api/signup", "/api/login", "/api/eval/token"], async (req, res) => {
     });
   }
 });
+app.get("/api/voice", (req, res) =>
+  res.json({ enabled: !!process.env.SARVAM_API_KEY }),
+);
 app.all("/mcp", (req, res, next) =>
   req.method === "POST" ? next() : res.sendStatus(405),
 );
@@ -46,6 +50,11 @@ app.use(async (req, res, next) => {
   res.locals.s = s;
   next();
 });
+app.post(
+  "/api/transcribe",
+  express.raw({ type: "application/octet-stream", limit: 960000 }),
+  transcribe,
+);
 app.post("/mcp", async (req, res) => {
   const { user, commit } = res.locals.s;
   const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });

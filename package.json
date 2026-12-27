@@ -7,7 +7,8 @@
     "test": "node test.mjs",
     "start": "node server.mjs",
     "eval": "node eval.mjs",
-    "browser": "node browser.mjs"
+    "browser": "node browser.mjs",
+    "speech": "node speech-test.mjs"
   },
   "keywords": [],
   "author": "",

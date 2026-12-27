@@ -64,6 +64,7 @@ const order = {
   created_at: num,
 };
 const filters = {
+  exclude_names: z.array(str).max(20).optional(),
   dish_only: z.boolean().optional(),
   query: str.optional(),
   max_price: num.optional(),
@@ -208,6 +209,9 @@ export function commerce(u, name, input = {}) {
           eta(d, r) <= (a.max_eta ?? Infinity) &&
           d.spice_level >= (a.min_spice ?? 0) &&
           d.spice_level <= (a.max_spice ?? 5) &&
+          !a.exclude_names?.some((term) =>
+            d.name.toLowerCase().includes(term.toLowerCase()),
+          ) &&
           match(
             (a.dish_only
               ? [d.name, d.id]

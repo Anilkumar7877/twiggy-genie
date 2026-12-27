@@ -21,6 +21,10 @@ try {
       }
     };
   });
+  // Keep browser-only regression tests independent of paid configuration.
+  await page.route("**/api/voice", (route) =>
+    route.fulfill({ json: { enabled: false } }),
+  );
   await page.goto(base);
   assert.match(await page.title(), /Twiggy/);
   console.log(await page.title());

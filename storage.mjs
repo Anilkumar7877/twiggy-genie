@@ -73,10 +73,31 @@ export async function session(header) {
     return;
   const before = JSON.stringify(record.data);
   return {
+    accountId: id,
     user: record.data,
     async commit() {
       if (JSON.stringify(record.data) !== before)
         await save(id, record.data, record.etag);
     },
   };
+}
+export async function reserveSpeech(session, seconds) {
+  const day = Math.floor(Date.now() / 86400000);
+  const key = "speech-quota";
+  const record = await read(key);
+  const quota =
+    record?.data.day === day ? record.data : { day, total: 0, users: {} };
+  const id = hash(session);
+  const used = quota.users[id] || 0;
+  const limit = Number(process.env.SARVAM_DAILY_SECONDS ?? 600);
+  if (
+    !Number.isFinite(limit) ||
+    quota.total + seconds > limit ||
+    used + seconds > 120
+  )
+    return false;
+  quota.users[id] = used + seconds;
+  quota.total += seconds;
+  await save(key, quota, record?.etag);
+  return true;
 }

@@ -1,4 +1,5 @@
 import { commerce } from "./commerce.mjs";
+import { interpret } from "./language.mjs";
 export function chat(u, text) {
   const trace = [];
   const original = structuredClone(u.lines);
@@ -12,7 +13,8 @@ export function chat(u, text) {
     trace,
     order,
   });
-  const s = text
+  const { phrase, excluded } = interpret(text);
+  const s = phrase
     .toLowerCase()
     .replace(/[.!?]+$/, "")
     .replace(/biryanis/g, "biryani")
@@ -204,6 +206,7 @@ export function chat(u, text) {
     const count = swap ? last.quantity : quantity;
     const adding = /^add\b/.test(s);
     const filters = {
+      exclude_names: excluded,
       query,
       dish_only:
         !!query &&
@@ -256,12 +259,18 @@ export function chat(u, text) {
         "refusal",
       );
     }
+    if (/\bfast\b/.test(s))
+      restaurants.sort((a, b) => a.eta_minutes - b.eta_minutes);
     const r = restaurants[0];
     const choices = call("get_menu", {
       ...filters,
       restaurant_id: r.id,
     }).dishes.sort((a, b) =>
-      /cheap|light/.test(s) ? a.price - b.price : b.rating - a.rating,
+      /\bfast\b/.test(s)
+        ? a.eta_minutes - b.eta_minutes
+        : /cheap|light/.test(s)
+          ? a.price - b.price
+          : b.rating - a.rating,
     );
     const d = choices.find((x) => !swap || x.id !== last.id);
     if (!d) return say("No milder option here. Try another cuisine?");
