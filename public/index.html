@@ -62,6 +62,13 @@
             </div>
           </div>
         </div>
+        <div id="voiceBar" hidden>
+          <span class="wave" aria-hidden="true"
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ></span>
+          <span role="status" id="voiceStatus"></span>
+          <button type="button" id="stopVoice">Stop</button>
+        </div>
         <form id="compose">
           <input
             id="prompt"
@@ -73,8 +80,8 @@
           /><button
             type="button"
             id="voice"
-            aria-label="Voice ordering"
-            title="Speak and hear replies"
+            aria-label="Dictate message"
+            title="Dictate a draft, then send manually"
           >
             <svg
               width="19"

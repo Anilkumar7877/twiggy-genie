@@ -199,6 +199,9 @@ function track(order) {
 }
 async function send(text) {
   if (busy || !text.trim()) return;
+  const readReply = spoken && text === $("prompt").value;
+  spoken = false;
+  stopListening();
   busy = true;
   feed.querySelector(".choices")?.remove();
   $("send").disabled = true;
@@ -236,7 +239,7 @@ async function send(text) {
       scroll();
     }
     if (r.order) track(r.order);
-    if (spoken && window.speechSynthesis)
+    if (readReply && !activeMic && window.speechSynthesis)
       speechSynthesis.speak(new SpeechSynthesisUtterance(r.reply));
   } catch (e) {
     answer.textContent = e.message;
@@ -264,16 +267,80 @@ $("ideas").onclick = (e) => {
 };
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 $("voice").hidden = !Speech;
+let activeMic;
+const draft = $("prompt");
+function stopListening(message = "") {
+  const mic = activeMic;
+  activeMic = null;
+  mic?.abort();
+  $("voiceBar").hidden = !message;
+  $("voiceBar").classList.remove("listening");
+  $("voiceStatus").textContent = message;
+  $("stopVoice").textContent = "Dismiss";
+  $("voice").setAttribute("aria-pressed", "false");
+}
+$("stopVoice").onclick = () => {
+  stopListening();
+  draft.focus();
+};
+draft.addEventListener("input", () => {
+  stopListening();
+  if (!draft.value) spoken = false;
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopListening();
+});
 $("voice").onclick = () => {
-  const mic = new Speech();
+  if (activeMic) return stopListening();
+  window.speechSynthesis?.cancel();
+  const prefix = draft.value.trimEnd();
+  const mic = (activeMic = new Speech());
   mic.lang = "en-IN";
-  mic.onstart = () => ($("prompt").placeholder = "Listening…");
-  mic.onend = () => ($("prompt").placeholder = "Ask Genie…");
-  mic.onresult = (e) => {
-    spoken = true;
-    send(e.results[0][0].transcript);
+  mic.continuous = true;
+  mic.interimResults = true;
+  $("voiceBar").hidden = false;
+  $("voiceStatus").textContent = "Starting microphone…";
+  $("voice").setAttribute("aria-pressed", "true");
+  $("stopVoice").textContent = "Stop";
+  mic.onstart = () => {
+    if (mic !== activeMic) return;
+    $("voiceBar").classList.add("listening");
+    $("voiceStatus").textContent = "Listening…";
   };
-  mic.start();
+  mic.onend = () => {
+    if (mic === activeMic) {
+      activeMic = null;
+      stopListening();
+    }
+  };
+  mic.onerror = (event) => {
+    if (mic !== activeMic) return;
+    stopListening(
+      event.error === "not-allowed"
+        ? "Allow microphone access to dictate."
+        : event.error === "no-speech"
+          ? "No speech detected. Tap the mic to resume."
+          : "Dictation stopped. Try again or type your message.",
+    );
+  };
+  mic.onresult = (e) => {
+    if (mic !== activeMic) return;
+    const words = Array.from(e.results, (result) =>
+      result[0].transcript.trim(),
+    ).filter(Boolean);
+    if (!words.length) return;
+    spoken = true;
+    const text = [prefix, ...words].filter(Boolean).join(" ");
+    draft.value = text.slice(0, draft.maxLength);
+    draft.scrollLeft = draft.scrollWidth;
+    if (text.length >= draft.maxLength)
+      stopListening("Message limit reached. Review your draft.");
+  };
+  try {
+    mic.start();
+  } catch {
+    stopListening("Couldn’t start dictation. Please try again.");
+  }
 };
 render({ profile: defaults, items: [], total: 0 });
 if (token)

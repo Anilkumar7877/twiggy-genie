@@ -7,6 +7,20 @@ try {
     viewport: { width: 1300, height: 850 },
   });
   page.on("pageerror", (e) => console.error(e.message));
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        window.testMic = this;
+        this.onstart();
+      }
+      abort() {
+        this.onend();
+      }
+      emit(...parts) {
+        this.onresult({ results: parts.map((transcript) => [{ transcript }]) });
+      }
+    };
+  });
   await page.goto(base);
   assert.match(await page.title(), /Twiggy/);
   console.log(await page.title());
@@ -41,7 +55,28 @@ try {
   } else await page.click("#close");
   await page.setViewportSize({ width: 1300, height: 850 });
   console.log("PASS separate authentication screens");
-  await page.getByText("Spicy under ₹300").click();
+  await page.fill("#prompt", "Spicy");
+  await page.click("#voice");
+  assert(await page.isVisible("#voiceBar.listening"));
+  await page.evaluate(() => {
+    window.testMic.emit("under");
+    window.testMic.emit("under", "200");
+    window.testMic.emit("under", "300");
+  });
+  assert.equal(await page.inputValue("#prompt"), "Spicy under 300");
+  await page.click("#stopVoice");
+  await page.evaluate(() => window.testMic.emit("late result"));
+  assert.equal(await page.inputValue("#prompt"), "Spicy under 300");
+  await page.click("#voice");
+  await page.evaluate(() => {
+    window.testMic.emit("please");
+    window.testMic.onend();
+  });
+  assert.equal(await page.inputValue("#prompt"), "Spicy under 300 please");
+  assert.equal(await page.locator(".me").count(), 0);
+  await page.fill("#prompt", "Spicy under ₹300");
+  await page.click("#send");
+  console.log("PASS simulated dictation, stop, resume, edit and manual send");
   await page.getByText(/Reply yes/).waitFor();
   await page.waitForFunction(() => !document.querySelector("#send").disabled);
   await page.fill("#prompt", "yesd");

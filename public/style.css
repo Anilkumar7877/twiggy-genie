@@ -352,3 +352,60 @@ summary {
   background: #ffdfc9;
   color: #762400;
 }
+#voiceBar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #ffebda;
+  color: #82300f;
+  border-radius: 18px;
+  margin: 8px 0;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+#stopVoice {
+  margin-left: auto;
+  border-radius: 20px;
+  background: #fffefa;
+  padding: 6px 14px;
+}
+#voice[aria-pressed="true"] {
+  color: #d9430c;
+}
+.wave {
+  display: none;
+}
+.listening .wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+}
+.wave i {
+  width: 3px;
+  height: 18px;
+  border-radius: 4px;
+  background: #d9430c;
+  animation: pulse 0.7s ease-in-out infinite alternate;
+}
+.wave i:nth-child(even) {
+  height: 11px;
+  animation-delay: -0.4s;
+}
+.wave i:nth-child(3n) {
+  height: 24px;
+  animation-delay: -0.2s;
+}
+@keyframes pulse {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave i {
+    animation: none;
+  }
+}
