@@ -8,7 +8,7 @@ A simulated food delivery service for the India AI Open Round 2 brief. The suppl
 
 Try **Spicy under ₹300** as a Bengaluru vegetarian guest. Look at the trace, the cart and the total. Say **yes** to order or **no** to pause. Try **track order**, **cancel order** within 30 seconds, or **my usual** after ordering. For edits, set a ₹1,500 budget, request **paneer**, then **make it two**, then **swap the paneer for something less spicy**.
 
-Sign in opens a session menu with account creation. Updating a profile clears the cart. The browser uses session storage. A new login revokes the previous token. Guests lose access on sign-out.
+Choose Sign up to create an account or Sign in to access an existing one. Edit preferences opens the delivery profile. Updating a profile clears the cart. The browser uses session storage. A new login revokes the previous token. Guests lose access on sign-out.
 
 Chrome with microphone permission supports voice input and spoken replies where Web Speech is available. Speech recognition may use a browser provider. The suggestion chip changes by local hour. Limited Hinglish examples include “teekha paneer”, “do plate dosa”, “haan” and “nahi”.
 

@@ -55,6 +55,7 @@ button:hover {
 button:disabled {
   opacity: 0.45;
 }
+#signup,
 #account,
 #ideas button,
 #logout {
@@ -62,6 +63,17 @@ button:disabled {
   padding: 10px 17px;
   border-radius: 30px;
   background: #fffdf9;
+}
+#signup {
+  background: #d9430c;
+  color: white;
+  border-color: #d9430c;
+}
+#signup:hover {
+  background: #b33408;
+}
+header button {
+  white-space: nowrap;
 }
 main {
   height: calc(100dvh - 86px);
@@ -267,6 +279,7 @@ summary {
   }
   button,
   #account,
+  #signup,
   #ideas button {
     font-size: 12px;
     padding: 8px;
@@ -307,6 +320,20 @@ summary {
   }
   #feed {
     padding: 5px 0 12px;
+  }
+}
+@media (max-width: 440px) {
+  header {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 10px;
+    row-gap: 0;
+  }
+  #locationBtn {
+    order: 1;
+    width: 100%;
+    text-align: left;
+    padding: 6px 0 0;
   }
 }
 .choices {

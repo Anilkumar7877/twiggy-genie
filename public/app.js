@@ -1,8 +1,7 @@
 const $ = (id) => document.getElementById(id),
   form = $("settings"),
   dialog = document.querySelector("dialog"),
-  feed = $("feed"),
-  mode = form.elements.mode;
+  feed = $("feed");
 let token = sessionStorage.token,
   current,
   spoken = false,
@@ -50,6 +49,7 @@ function render(c) {
   const p = c.profile;
   $("locationBtn").textContent = p.city + " ⌄";
   $("account").textContent = sessionStorage.member ? "Profile" : "Sign in";
+  $("signup").hidden = !!sessionStorage.member;
   $("prefs").textContent = [
     p.address || p.city,
     p.diet,
@@ -91,20 +91,38 @@ function render(c) {
       "primary";
 }
 function settings(which) {
-  mode.querySelector("[value=profile]").disabled = !token;
-  mode.value = which;
-  mode.onchange();
+  form.reset();
+  form.dataset.path = which;
+  const auth = which === "login" || which === "signup";
+  const title =
+    which === "login"
+      ? "Sign in"
+      : which === "signup"
+        ? "Sign up"
+        : "Delivery profile";
+  $("formTitle").textContent = title;
+  $("submitSettings").textContent = auth
+    ? title
+    : which === "profile" && current?.items.length
+      ? "Save and clear cart"
+      : "Save preferences";
+  $("credentials").hidden = !auth;
+  $("details").hidden = which === "login";
+  $("logout").hidden = auth || !token;
+  $("logout").textContent = sessionStorage.member
+    ? "Sign out"
+    : "End guest session";
+  form.elements.password.autocomplete =
+    which === "signup" ? "new-password" : "current-password";
+  for (const el of form.querySelectorAll("input,select"))
+    el.disabled = !!el.closest("[hidden]");
   for (const [key, value] of Object.entries(current?.profile || defaults))
     if (form.elements[key]) form.elements[key].value = value;
   $("error").textContent = "";
   dialog.showModal();
+  if (auth) form.elements.email.focus();
 }
-mode.onchange = () => {
-  $("credentials").hidden = ["profile", "eval/token"].includes(mode.value);
-  $("details").hidden = mode.value === "login";
-  for (const el of form.querySelectorAll("input,select"))
-    el.disabled = !!el.closest("[hidden]");
-};
+$("signup").onclick = () => settings("signup");
 $("edit").onclick = $("locationBtn").onclick = () =>
   settings(token ? "profile" : "eval/token");
 $("account").onclick = () =>
@@ -121,14 +139,15 @@ $("logout").onclick = async () => {
 form.onsubmit = async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form)),
-    path = data.mode;
-  delete data.mode;
-  if (!data.address) delete data.address;
-  data.budget = Number(data.budget) || 500;
-  data.allergens = (data.allergens || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
+    path = form.dataset.path;
+  if (path !== "login") {
+    if (!data.address) delete data.address;
+    data.budget = Number(data.budget) || 500;
+    data.allergens = (data.allergens || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
   try {
     const result = await api(path, data);
     if (result.token) {

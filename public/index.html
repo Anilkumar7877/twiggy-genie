@@ -11,6 +11,7 @@
       <strong><span>✳</span> twiggy <i>Genie</i></strong
       ><button id="locationBtn">Bengaluru ⌄</button
       ><button id="account">Sign in</button>
+      <button id="signup">Sign up</button>
     </header>
     <main>
       <section>
@@ -99,27 +100,21 @@
         <div id="orders"></div>
       </aside>
     </main>
-    <dialog>
+    <dialog aria-labelledby="formTitle">
       <form id="settings">
         <button type="button" id="close" aria-label="Close">×</button>
-        <h2>Delivery profile</h2>
-        <label
-          >Session<select name="mode">
-            <option value="profile">Update profile and clear cart</option>
-            <option value="eval/token">New guest session</option>
-            <option value="signup">Create account</option>
-            <option value="login">Sign in</option>
-          </select></label
-        >
+        <h2 id="formTitle">Delivery profile</h2>
         <div id="credentials" hidden>
           <label
             >Email<input
               type="email"
+              required
               name="email"
               autocomplete="email" /></label
           ><label
             >Password<input
               type="password"
+              required
               name="password"
               minlength="10"
               placeholder="At least 10 characters"
@@ -157,7 +152,7 @@
           /></label>
         </div>
         <p id="error"></p>
-        <button class="primary">Continue</button
+        <button id="submitSettings" class="primary">Continue</button
         ><button type="button" id="logout">Sign out</button>
       </form>
     </dialog>
