@@ -40,9 +40,9 @@ export async function transcribe(req, res) {
     const body = new FormData();
     body.append("file", wav(pcm), "order.wav");
     body.append("model", "saaras:v4");
-    // Auto-detect Hindi, English, and Hinglish and output Romanized Hinglish/English.
+    // Auto-detect Hindi, English, and Hinglish and return a code-mixed transcript.
     body.append("language_code", "unknown");
-    body.append("mode", "translit");
+    body.append("mode", "codemix");
     const response = await fetch("https://api.sarvam.ai/speech-to-text", {
       method: "POST",
       headers: { "api-subscription-key": key },
