@@ -401,20 +401,14 @@ let activeMic;
 const draft = $("prompt");
 function stopListening(message = "") {
   $("send").disabled = busy;
-  $("speechMode").disabled = false;
   const mic = activeMic;
   activeMic = null;
   mic?.abort();
   $("voiceBar").hidden = !message;
   $("voiceBar").classList.remove("listening");
   $("voiceStatus").textContent = message;
-  $("stopVoice").textContent = "Dismiss";
   $("voice").setAttribute("aria-pressed", "false");
 }
-$("stopVoice").onclick = () => {
-  finishListening();
-  draft.focus();
-};
 draft.addEventListener("input", () => {
   stopListening();
   if (!draft.value) spoken = false;
@@ -428,58 +422,69 @@ $("voice").onclick = () => {
   if (useCloud) return cloudDictation();
   browserDictation();
 };
-function browserDictation(label = "Listening…") {
-  const prefix = draft.value.trimEnd();
-  const mic = (activeMic = new Speech());
-  mic.lang = "en-IN";
-  mic.continuous = true;
-  mic.interimResults = true;
+function browserDictation(label = "Listening · auto-detect Hindi & English") {
+  let prefix = draft.value.trimEnd();
+  let rec;
+  const session = (activeMic = {
+    abort() {
+      rec?.abort();
+    },
+    finish() {
+      stopListening();
+    },
+  });
   $("voiceBar").hidden = false;
   $("voiceStatus").textContent = "Starting microphone…";
   $("voice").setAttribute("aria-pressed", "true");
-  $("stopVoice").textContent = "Stop";
-  mic.onstart = () => {
-    if (mic !== activeMic) return;
-    $("voiceBar").classList.add("listening");
-    $("voiceStatus").textContent = label;
-  };
-  mic.onend = () => {
-    if (mic === activeMic) {
-      activeMic = null;
-      stopListening();
+  function startRecognition() {
+    if (activeMic !== session) return;
+    const mic = (rec = new Speech());
+    mic.lang = "en-IN";
+    mic.continuous = true;
+    mic.interimResults = true;
+    mic.onstart = () => {
+      if (activeMic !== session || rec !== mic) return;
+      $("voiceBar").classList.add("listening");
+      $("voiceStatus").textContent = label;
+    };
+    mic.onend = () => {
+      if (activeMic !== session || rec !== mic) return;
+      // Keep live transcription active after pauses until the user turns mic off.
+      prefix = draft.value.trimEnd();
+      startRecognition();
+    };
+    mic.onerror = (event) => {
+      if (activeMic !== session || rec !== mic) return;
+      if (event.error === "no-speech") return;
+      stopListening(
+        event.error === "not-allowed"
+          ? "Allow microphone access to dictate."
+          : "Dictation stopped. Tap the mic to try again.",
+      );
+    };
+    mic.onresult = (e) => {
+      if (activeMic !== session || rec !== mic) return;
+      const words = Array.from(e.results, (result) =>
+        result[0].transcript.trim(),
+      ).filter(Boolean);
+      if (!words.length) return;
+      spoken = true;
+      const text = [prefix, ...words].filter(Boolean).join(" ");
+      draft.value = text.slice(0, draft.maxLength);
+      draft.scrollLeft = draft.scrollWidth;
+      if (text.length >= draft.maxLength)
+        stopListening("Message limit reached. Review your draft.");
+    };
+    try {
+      mic.start();
+    } catch {
+      stopListening("Couldn’t start dictation. Please try again.");
     }
-  };
-  mic.onerror = (event) => {
-    if (mic !== activeMic) return;
-    stopListening(
-      event.error === "not-allowed"
-        ? "Allow microphone access to dictate."
-        : event.error === "no-speech"
-          ? "No speech detected. Tap the mic to resume."
-          : "Dictation stopped. Try again or type your message.",
-    );
-  };
-  mic.onresult = (e) => {
-    if (mic !== activeMic) return;
-    const words = Array.from(e.results, (result) =>
-      result[0].transcript.trim(),
-    ).filter(Boolean);
-    if (!words.length) return;
-    spoken = true;
-    const text = [prefix, ...words].filter(Boolean).join(" ");
-    draft.value = text.slice(0, draft.maxLength);
-    draft.scrollLeft = draft.scrollWidth;
-    if (text.length >= draft.maxLength)
-      stopListening("Message limit reached. Review your draft.");
-  };
-  try {
-    mic.start();
-  } catch {
-    stopListening("Couldn’t start dictation. Please try again.");
   }
+  startRecognition();
 }
-// Capture the same utterance locally for Sarvam and, when available,
-// browser interim text. Browser results remain usable during an outage.
+// Capture audio continuously for Sarvam auto-detection and run browser
+// interim text in parallel for instant live feedback in the text box.
 async function pcm16(chunks) {
   const bytes = await new Blob(chunks).arrayBuffer();
   const decoder = new OfflineAudioContext(1, 1, 16000);
@@ -503,26 +508,18 @@ if (
       useCloud = true;
       $("voice").hidden = false;
       $("voice").title =
-        "Dictate with Sarvam and browser speech recognition (30 seconds)";
+        "Live voice transcription (auto-detects Hindi, English & Hinglish)";
       $("voiceNotice").hidden = false;
     })
     .catch(() => {});
 }
-const modePicker = $("speechMode");
-modePicker.value = localStorage.getItem("speechMode") || "roman";
-modePicker.onchange = () =>
-  localStorage.setItem("speechMode", modePicker.value);
 async function cloudDictation() {
-  const mode = modePicker.value;
-  modePicker.disabled = true;
-  $("send").disabled = true;
-  const prefix = draft.value.trimEnd();
+  let prefix = draft.value.trimEnd();
   const controller = new AbortController();
   let guest,
     previewBusy = false,
     offset = 0,
-    previewText = "",
-    lastBrowserUpdate = 0;
+    previewText = "";
   async function recognize(body, preview = false) {
     if (!token) {
       guest ??= api("eval/token", current.profile);
@@ -530,7 +527,7 @@ async function cloudDictation() {
       if (session !== activeMic) return;
       sessionStorage.token = token = result.token;
     }
-    const response = await fetch("/api/transcribe?mode=" + mode, {
+    const response = await fetch("/api/transcribe", {
       method: "POST",
       signal: AbortSignal.any([
         controller.signal,
@@ -548,11 +545,12 @@ async function cloudDictation() {
   let stream,
     recorder,
     backup,
-    timer,
+    rotateTimer,
     partial = "",
-    finishing = false;
+    finishing = false,
+    rotating = false;
   const release = () => {
-    clearTimeout(timer);
+    clearTimeout(rotateTimer);
     backup?.abort();
     stream?.getTracks().forEach((t) => t.stop());
   };
@@ -564,8 +562,9 @@ async function cloudDictation() {
     finish() {
       if (!recorder || finishing) return stopListening();
       finishing = true;
-      $("voiceStatus").textContent = "Transcribing…";
-      $("stopVoice").textContent = "Cancel";
+      $("send").disabled = true;
+      $("voiceStatus").textContent = "Finalizing transcript…";
+      clearTimeout(rotateTimer);
       recorder.stop();
       release();
     },
@@ -583,97 +582,125 @@ async function cloudDictation() {
     if (activeMic !== session) return;
     useCloud = false;
     $("voiceNotice").hidden = true;
-    $("voice").title = "Browser dictation";
+    $("voice").title = "Live voice transcription";
     $("voice").hidden = !Speech;
     if (partial || previewText) {
       write(partial || previewText);
-      stopListening("Using preliminary text. Review before sending.");
+      stopListening();
     } else if (Speech) {
-      stopListening("Switched to browser dictation. Tap the mic to repeat.");
+      stopListening();
+      browserDictation("Listening · browser speech");
     } else stopListening("Voice unavailable. Please type your message.");
   };
   $("voiceBar").hidden = false;
   $("voiceStatus").textContent = "Starting microphone…";
   $("voice").setAttribute("aria-pressed", "true");
-  $("stopVoice").textContent = "Stop";
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1 },
     });
     if (session !== activeMic) return release();
-    const chunks = [];
-    recorder = new MediaRecorder(stream);
-    recorder.ondataavailable = async (e) => {
-      chunks.push(e.data);
-      if (finishing || session !== activeMic || previewBusy) return;
-      if (mode === "english" && Date.now() - lastBrowserUpdate < 2000) return;
-      previewBusy = true;
-      try {
-        // Decode with the container header intact, but only upload new samples.
-        const audio = await pcm16(chunks);
-        if (
-          finishing ||
-          session !== activeMic ||
-          audio.byteLength - offset < 32000
-        )
+    function startSegment() {
+      if (session !== activeMic || finishing) return;
+      const chunks = [];
+      offset = 0;
+      previewText = "";
+      rotating = false;
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = async (e) => {
+        chunks.push(e.data);
+        if (finishing || rotating || session !== activeMic || previewBusy)
           return;
-        const start = offset;
-        offset = audio.byteLength;
-        const words = await recognize(audio.slice(start), true);
-        if (!words || finishing || session !== activeMic) return;
-        previewText = [previewText, words].filter(Boolean).join(" ");
-        write(previewText);
-      } catch {
-        // Some browsers only decode a complete recording. Keep interim text.
-      } finally {
-        previewBusy = false;
-      }
-    };
-    recorder.onerror = fallback;
-    recorder.onstop = async () => {
-      if (session !== activeMic) return;
-      release();
-      try {
-        const body = await pcm16(chunks);
+        previewBusy = true;
+        try {
+          // Decode with container header intact, upload only new samples.
+          const audio = await pcm16(chunks);
+          if (
+            finishing ||
+            rotating ||
+            session !== activeMic ||
+            audio.byteLength - offset < 32000
+          )
+            return;
+          const start = offset;
+          offset = audio.byteLength;
+          const words = await recognize(audio.slice(start), true);
+          if (!words || finishing || rotating || session !== activeMic) return;
+          previewText = [previewText, words].filter(Boolean).join(" ");
+          write(previewText);
+        } catch {
+          // Some browsers only decode a complete recording. Keep interim text.
+        } finally {
+          previewBusy = false;
+        }
+      };
+      recorder.onerror = fallback;
+      recorder.onstop = async () => {
         if (session !== activeMic) return;
-        const transcript = await recognize(body);
-        if (!transcript?.trim()) throw Error();
-        if (session !== activeMic) return;
-        write(transcript);
-        stopListening(
-          draft.value.length === draft.maxLength
-            ? "Message limit reached. Review your draft."
-            : "",
-        );
-      } catch {
-        fallback();
-      }
-    };
-    recorder.start(1800);
-    timer = setTimeout(() => session.finish(), 30000);
+        const wasRotating = rotating && !finishing;
+        if (!wasRotating) release();
+        try {
+          const body = await pcm16(chunks);
+          if (session !== activeMic) return;
+          const transcript = await recognize(body);
+          if (!transcript?.trim()) throw Error();
+          if (session !== activeMic) return;
+          write(transcript);
+          if (wasRotating) {
+            prefix = draft.value.trimEnd();
+            partial = "";
+            if (draft.value.length >= draft.maxLength)
+              return stopListening("Message limit reached. Review your draft.");
+            startSegment();
+            return;
+          }
+          stopListening(
+            draft.value.length === draft.maxLength
+              ? "Message limit reached. Review your draft."
+              : "",
+          );
+        } catch {
+          if (wasRotating) {
+            prefix = draft.value.trimEnd();
+            partial = "";
+            startSegment();
+          } else fallback();
+        }
+      };
+      recorder.start(1400);
+      rotateTimer = setTimeout(() => {
+        if (session !== activeMic || finishing || !recorder) return;
+        rotating = true;
+        recorder.stop();
+      }, 25000);
+    }
+    startSegment();
     $("voiceBar").classList.add("listening");
-    $("voiceStatus").textContent = "Listening · Sarvam · 30s max";
-    if (Speech) {
+    $("voiceStatus").textContent =
+      "Listening · auto-detect Hindi & English · Tap mic to stop";
+    function startBackup() {
+      if (!Speech || finishing || activeMic !== session) return;
       try {
         backup = new Speech();
-        backup.lang = ["roman", "hinglish"].includes(mode) ? "hi-IN" : "en-IN";
+        backup.lang = "en-IN";
         backup.continuous = true;
         backup.interimResults = true;
+        backup.onend = () => {
+          if (!finishing && activeMic === session) startBackup();
+        };
         backup.onresult = (e) => {
           if (finishing || activeMic !== session) return;
           partial = Array.from(e.results, (r) => r[0].transcript.trim())
             .join(" ")
             .trim();
-          if (partial) {
-            lastBrowserUpdate = Date.now();
-            if (!previewText || mode === "english") write(partial);
-          }
+          if (partial && !previewText) write(partial);
         };
         backup.start();
       } catch {
         backup = null;
       }
     }
+    startBackup();
   } catch (e) {
     if (activeMic !== session) return;
     if (e.name === "NotAllowedError")

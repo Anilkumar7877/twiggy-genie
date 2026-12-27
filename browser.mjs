@@ -92,25 +92,24 @@ try {
   await page.fill("#prompt", "Spicy");
   await page.click("#voice");
   assert(await page.isVisible("#voiceBar.listening"));
+  assert.equal(await page.locator("#speechMode, #stopVoice").count(), 0);
   await page.evaluate(() => {
     window.testMic.emit("under");
     window.testMic.emit("under", "200");
     window.testMic.emit("under", "300");
   });
   assert.equal(await page.inputValue("#prompt"), "Spicy under 300");
-  await page.click("#stopVoice");
-  await page.evaluate(() => window.testMic.emit("late result"));
-  assert.equal(await page.inputValue("#prompt"), "Spicy under 300");
+  // Natural speech pause fires onend and automatically resumes live transcription.
+  await page.evaluate(() => window.testMic.onend());
+  await page.evaluate(() => window.testMic.emit("please"));
+  assert.equal(await page.inputValue("#prompt"), "Spicy under 300 please");
   await page.click("#voice");
-  await page.evaluate(() => {
-    window.testMic.emit("please");
-    window.testMic.onend();
-  });
+  await page.evaluate(() => window.testMic.emit("late result"));
   assert.equal(await page.inputValue("#prompt"), "Spicy under 300 please");
   assert.equal(await page.locator(".me").count(), 0);
   await page.fill("#prompt", "Spicy under ₹300");
   await page.click("#send");
-  console.log("PASS simulated dictation, stop, resume, edit and manual send");
+  console.log("PASS live continuous dictation, auto-resume, mic toggle and manual send");
   await page.getByText(/Reply yes/).waitFor();
   await page.waitForFunction(() => !document.querySelector("#send").disabled);
   await page.fill("#prompt", "yesd");

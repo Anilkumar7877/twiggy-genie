@@ -26,7 +26,7 @@ globalThis.fetch = async (url, options) => {
     "RIFF",
   );
   assert.equal(options.body.get("mode"), "translit");
-  assert.equal(options.body.get("language_code"), "hi-IN");
+  assert.equal(options.body.get("language_code"), "unknown");
   return requests <= 2
     ? Response.json({ transcript: "teekha dosa" })
     : new Response(null, { status: 402 });
@@ -64,6 +64,7 @@ try {
   });
   await page.goto(base);
   await page.waitForSelector("#voiceNotice");
+  assert.equal(await page.locator("#speechMode, #stopVoice").count(), 0);
   for (const expected of ["teekha dosa", "browser draft"]) {
     await page.fill("#prompt", "");
     await page.click("#voice");
@@ -73,9 +74,9 @@ try {
         () => document.querySelector("#prompt").value === "teekha dosa",
       );
       assert(await page.isVisible("#voiceBar.listening"));
-      console.log("PASS Sarvam preview before Stop");
+      console.log("PASS Sarvam live preview while mic is on");
     } else await page.waitForTimeout(900);
-    await page.click("#stopVoice");
+    await page.click("#voice");
     await page.waitForFunction(
       () =>
         document.querySelector("#voice").getAttribute("aria-pressed") ===

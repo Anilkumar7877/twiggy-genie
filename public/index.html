@@ -63,21 +63,14 @@
           </div>
         </div>
         <small id="voiceNotice" hidden
-          >Voice
-          <select id="speechMode" aria-label="Voice language">
-            <option value="roman">Hinglish · Roman script</option>
-            <option value="hinglish">Hinglish → English</option>
-            <option value="english">English</option>
-            <option value="auto">Auto · Roman script</option>
-          </select>
-          Sarvam + browser · Stop to finish, then review.</small
+          >Voice auto-detects Hindi, English &amp; Hinglish · Tap mic to start
+          or stop live transcription.</small
         >
         <div id="voiceBar" hidden>
           <span class="wave" aria-hidden="true"
             ><i></i><i></i><i></i><i></i><i></i><i></i><i></i
           ></span>
           <span role="status" id="voiceStatus"></span>
-          <button type="button" id="stopVoice">Stop</button>
         </div>
         <form id="compose">
           <input

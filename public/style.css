@@ -470,11 +470,10 @@ summary {
   padding: 8px 14px;
   font-size: 14px;
 }
-#stopVoice {
-  margin-left: auto;
-  border-radius: 20px;
-  background: #fffefa;
-  padding: 6px 14px;
+#voice[aria-pressed="true"] {
+  color: #d9430c;
+  background: #ffebda;
+  border-radius: 50%;
 }
 #voice[aria-pressed="true"] {
   color: #d9430c;
