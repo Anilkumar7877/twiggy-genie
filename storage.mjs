@@ -1,4 +1,4 @@
-import { put, get } from "@vercel/blob";
+import { put, get, head } from "@vercel/blob";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { randomBytes, createHash, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -7,9 +7,16 @@ const hash = (s) => createHash("sha256").update(s).digest("hex");
 const derive = promisify(scrypt);
 const remote = !!process.env.VERCEL;
 if (!remote) mkdirSync(".local", { recursive: true });
+const isPreconditionError = (e) =>
+  e?.name === "BlobPreconditionFailedError" ||
+  /precondition failed|etag mismatch|concurrent edit/i.test(e?.message || "");
 async function read(key) {
   if (remote) {
-    const result = await get(key, { access: "private", useCache: false });
+    const result = await get(key, {
+      access: "private",
+      useCache: false,
+      headers: { "cache-control": "no-cache" },
+    });
     if (!result) return;
     return {
       data: await new Response(result.stream).json(),
@@ -72,32 +79,49 @@ export async function session(header) {
   )
     return;
   const before = JSON.stringify(record.data);
+  let currentEtag = record.etag;
   return {
     accountId: id,
     user: record.data,
     async commit() {
-      if (JSON.stringify(record.data) !== before)
-        await save(id, record.data, record.etag);
+      if (JSON.stringify(record.data) === before) return;
+      try {
+        const saved = await save(id, record.data, currentEtag);
+        if (saved?.etag) currentEtag = saved.etag;
+      } catch (e) {
+        if (!remote || !isPreconditionError(e)) throw e;
+        // Refresh metadata when get() returns a stale or weak HTTP ETag,
+        // only retrying if the underlying user document is still unchanged.
+        const latest = await read(id);
+        if (!latest || JSON.stringify(latest.data) !== before) throw e;
+        const meta = await head(id).catch(() => null);
+        const saved = await save(id, record.data, meta?.etag || latest.etag);
+        if (saved?.etag) currentEtag = saved.etag;
+      }
     },
   };
 }
 export async function reserveSpeech(session, seconds) {
   const day = Math.floor(Date.now() / 86400000);
   const key = "speech-quota";
-  const record = await read(key);
-  const quota =
-    record?.data.day === day ? record.data : { day, total: 0, users: {} };
   const id = hash(session);
-  const used = quota.users[id] || 0;
   const limit = Number(process.env.SARVAM_DAILY_SECONDS ?? 600);
-  if (
-    !Number.isFinite(limit) ||
-    quota.total + seconds > limit ||
-    used + seconds > 120
-  )
-    return false;
-  quota.users[id] = used + seconds;
-  quota.total += seconds;
-  await save(key, quota, record?.etag);
-  return true;
+  if (!Number.isFinite(limit)) return false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const record = await read(key);
+    const quota =
+      record?.data.day === day ? record.data : { day, total: 0, users: {} };
+    const used = quota.users[id] || 0;
+    if (quota.total + seconds > limit || used + seconds > 120) return false;
+    quota.users[id] = used + seconds;
+    quota.total += seconds;
+    try {
+      const meta = remote && record ? await head(key).catch(() => null) : null;
+      await save(key, quota, meta?.etag || record?.etag);
+      return true;
+    } catch (e) {
+      if (!isPreconditionError(e) || attempt === 2) throw e;
+    }
+  }
+  return false;
 }

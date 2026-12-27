@@ -222,8 +222,86 @@ b {
   padding-top: 18px;
   line-height: 1.9;
 }
-#edit {
+#edit,
+#browseBtn {
   padding: 8px 0;
+  display: block;
+}
+#browseBtn {
+  color: #d94714;
+}
+#browseDialog {
+  width: min(620px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+}
+#closeBrowse {
+  float: right;
+  font-size: 25px;
+}
+#filterForm {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  align-items: end;
+}
+#filterForm label {
+  margin: 0;
+}
+#filterChecks {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 0;
+}
+label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+label.check > input {
+  width: auto;
+}
+#filterForm .primary {
+  grid-column: 1 / -1;
+}
+#browseStatus {
+  font-size: 13px;
+  color: #756c5f;
+  margin: 8px 0;
+}
+#browseResults {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.browseCard {
+  border: 1px solid #e5dfd3;
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: #fffdf9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.browseCard small {
+  margin: 2px 0 0;
+  text-align: left;
+}
+.browseAction {
+  border: 1px solid #ded7ca;
+  border-radius: 20px;
+  padding: 7px 14px;
+  background: #ffebda;
+  color: #8b2e08;
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  #filterForm {
+    grid-template-columns: 1fr;
+  }
 }
 .line {
   padding: 12px 0;

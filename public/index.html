@@ -114,6 +114,7 @@
         <div id="total"></div>
         <div id="prefs"></div>
         <button id="edit">Edit preferences ↗</button>
+        <button id="browseBtn" type="button">Browse &amp; filter ↗</button>
         <div id="orders"></div>
       </aside>
     </main>
@@ -179,6 +180,51 @@
       <div id="cityOptions"></div>
       <p id="cityNote" role="status"></p>
       <button id="saveCity" class="primary">Change city</button>
+    </dialog>
+    <dialog id="browseDialog" aria-labelledby="browseTitle">
+      <button id="closeBrowse" type="button" aria-label="Close">×</button>
+      <h2 id="browseTitle">Browse &amp; filter</h2>
+      <form id="filterForm">
+        <label
+          >Search<input
+            name="query"
+            placeholder="Dish or restaurant (e.g. dosa, paneer)"
+        /></label>
+        <label
+          >Cuisine<select name="cuisine">
+            <option value="">All cuisines</option>
+            <option>Biryani</option>
+            <option>Chinese</option>
+            <option>Desserts</option>
+            <option>Healthy</option>
+            <option>North Indian</option>
+            <option>Seafood</option>
+            <option>South Indian</option>
+            <option>Street Food</option>
+          </select></label
+        >
+        <label
+          >Max price (₹)<input type="number" min="1" name="max_price" placeholder="Any"
+        /></label>
+        <label
+          >Min rating<select name="min_rating">
+            <option value="">Any rating</option>
+            <option value="3.5">3.5+</option>
+            <option value="4">4.0+</option>
+            <option value="4.5">4.5+</option>
+          </select></label
+        >
+        <label
+          >Max ETA (min)<input type="number" min="1" name="max_eta" placeholder="Any"
+        /></label>
+        <div id="filterChecks">
+          <label class="check"><input type="checkbox" name="veg" /> Veg only</label>
+          <label class="check"><input type="checkbox" name="jain" /> Jain only</label>
+        </div>
+        <button class="primary">Apply filters</button>
+      </form>
+      <p id="browseStatus" role="status"></p>
+      <div id="browseResults"></div>
     </dialog>
     <script src="/app.js"></script>
   </body>

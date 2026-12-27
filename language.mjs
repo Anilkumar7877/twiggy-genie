@@ -16,10 +16,58 @@ const hundreds = {
   eight: 8,
   nine: 9,
 };
+const devanagariDigits = {
+  "०": "0",
+  "१": "1",
+  "२": "2",
+  "३": "3",
+  "४": "4",
+  "५": "5",
+  "६": "6",
+  "७": "7",
+  "८": "8",
+  "९": "9",
+};
+const devanagariWords = [
+  [/मेक इट टू/g, "make it two"],
+  [/मेक इट दो/g, "make it two"],
+  [/मेक इट थ्री/g, "make it three"],
+  [/मेक इट तीन/g, "make it three"],
+  [/कम तीखा/g, "mild"],
+  [/हाँ|हां/g, "haan"],
+  [/नहीं|ना/g, "nahi"],
+  [/तीखा|चटपटा|मसालेदार/g, "spicy"],
+  [/पनीर/g, "paneer"],
+  [/डोसा/g, "dosa"],
+  [/बिरयानी/g, "biryani"],
+  [/चावल|राइस/g, "rice"],
+  [/चिकन/g, "chicken"],
+  [/इडली/g, "idli"],
+  [/जैन/g, "jain"],
+  [/शाकाहारी/g, "vegetarian"],
+  [/मिठाई|डेज़र्ट/g, "dessert"],
+  [/जल्दी|फटाफट/g, "fast"],
+  [/सस्ता/g, "cheap"],
+  [/अंदर|तक/g, "under"],
+  [/बिना/g, "without"],
+  [/रुपये|रुपए/g, " "],
+  [/मूंगफली/g, "peanut"],
+  [/अंडा|अंडे/g, "egg"],
+  [/एक/g, "one"],
+  [/दो/g, "two"],
+  [/तीन/g, "three"],
+  [/चार/g, "four"],
+  [/पांच|पाँच/g, "five"],
+  [/सौ/g, "hundred"],
+];
 export function interpret(text) {
   const excluded = [];
-  const phrase = text
+  let normalized = text.replace(/[०-९]/g, (d) => devanagariDigits[d]);
+  for (const [pattern, replacement] of devanagariWords)
+    normalized = normalized.replace(pattern, replacement);
+  const phrase = normalized
     .toLowerCase()
+    .replace(/\b(make it)\s+\1\b/g, "$1")
     .replace(/\b(?:t[ie]+kh[iaey]+|chatpata|masaledar)\b/g, "spicy")
     .replace(/\b(?:cottage cheese|panir|paneer)\b/g, "paneer")
     .replace(

@@ -91,7 +91,7 @@ export function chat(u, text) {
       u.awaitBudget = true;
       return say("What’s your maximum total in rupees?");
     }
-    if (/^(no|nahi|stop)$/.test(s)) {
+    if (/^(no|nahi|nahin|na|nope|stop)$/.test(s)) {
       delete u.pending;
       return say("Checkout paused. Your cart is saved.", "paused");
     }
@@ -155,6 +155,12 @@ export function chat(u, text) {
         u.profile.budget,
     );
     const max_eta = Number(s.match(/(\d+)\s*min/)?.[1]) || undefined;
+    const min_rating =
+      Number(
+        s.match(
+          /(?:above|over|min(?:imum)?|at least|>=?)\s*(\d(?:\.\d)?)\s*(?:stars?|rating|\+)/,
+        )?.[1] || s.match(/(\d(?:\.\d)?)\s*\+\s*(?:stars?|rating)?/)?.[1],
+      ) || undefined;
     const exclude_allergens = [
       "peanut",
       "tree_nut",
@@ -198,6 +204,7 @@ export function chat(u, text) {
       !swap &&
       !spicy &&
       !max_eta &&
+      !min_rating &&
       !/lunch|dinner|breakfast|jain|vegetarian|cheap|surprise|under|mild|recommend/.test(
         s,
       )
@@ -240,7 +247,7 @@ export function chat(u, text) {
       });
     const restaurants = call(
       "search_restaurants",
-      cuisine ? { ...filters, cuisine } : filters,
+      { ...(cuisine ? { ...filters, cuisine } : filters), ...(min_rating ? { min_rating } : {}) },
     ).restaurants.filter((r) => !source || r.name.toLowerCase() === source);
     if (!restaurants.length) {
       if (count > 1)

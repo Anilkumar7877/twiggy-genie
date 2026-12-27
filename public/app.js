@@ -163,6 +163,101 @@ $("saveCity").onclick = async () => {
 $("account").onclick = () =>
   settings(sessionStorage.member ? "profile" : "login");
 $("close").onclick = () => dialog.close();
+const browseDialog = $("browseDialog"),
+  filterForm = $("filterForm"),
+  browseResults = $("browseResults"),
+  browseStatus = $("browseStatus");
+$("closeBrowse").onclick = () => browseDialog.close();
+function activeFilters() {
+  const f = new FormData(filterForm),
+    filters = {};
+  if (f.get("query")?.trim()) filters.query = f.get("query").trim();
+  if (f.get("cuisine")) filters.cuisine = f.get("cuisine");
+  if (f.get("max_price")) filters.max_price = Number(f.get("max_price"));
+  if (f.get("min_rating")) filters.min_rating = Number(f.get("min_rating"));
+  if (f.get("max_eta")) filters.max_eta = Number(f.get("max_eta"));
+  if (filterForm.elements.veg.checked) filters.veg = true;
+  if (filterForm.elements.jain.checked) filters.jain = true;
+  return filters;
+}
+async function ensureToken() {
+  if (!token)
+    sessionStorage.token = token = (await api("eval/token", current.profile))
+      .token;
+}
+async function runSearch() {
+  browseStatus.textContent = "Searching open restaurants…";
+  browseResults.replaceChildren();
+  try {
+    await ensureToken();
+    const filters = activeFilters();
+    const { restaurants } = await api("search_restaurants", filters);
+    browseStatus.textContent = restaurants.length
+      ? `${restaurants.length} open restaurant${restaurants.length === 1 ? "" : "s"} in ${current.profile.city}`
+      : `No open restaurants in ${current.profile.city} match these filters.`;
+    for (const r of restaurants) {
+      const card = node(browseResults, "div", "", "browseCard");
+      const info = node(card, "div", "");
+      node(info, "div", r.name);
+      node(
+        info,
+        "small",
+        `${r.cuisine} · ★ ${r.rating} · ${r.eta_minutes} min · from ₹${r.min_price}`,
+      );
+      button(card, "View menu", () => openMenu(r, filters)).className =
+        "browseAction";
+    }
+  } catch (e) {
+    browseStatus.textContent = e.message;
+  }
+}
+async function openMenu(r, filters) {
+  browseStatus.textContent = `Loading ${r.name} menu…`;
+  browseResults.replaceChildren();
+  try {
+    const menuArgs = { restaurant_id: r.id };
+    for (const k of ["query", "max_price", "max_eta", "veg", "jain"])
+      if (filters[k] !== undefined) menuArgs[k] = filters[k];
+    const { dishes } = await api("get_menu", menuArgs);
+    browseStatus.textContent = `${r.name} · ${dishes.length} eligible dish${dishes.length === 1 ? "" : "es"}`;
+    const back = button(browseResults, "← Back to restaurants", runSearch);
+    back.className = "browseAction";
+    for (const d of dishes) {
+      const card = node(browseResults, "div", "", "browseCard");
+      const info = node(card, "div", "");
+      node(info, "div", `${d.name} · ₹${d.price}`);
+      node(
+        info,
+        "small",
+        `${d.veg_type}${d.jain_friendly ? " · Jain" : ""} · Spice ${d.spice_level}/5 · ${d.eta_minutes} min`,
+      );
+      button(card, "Add", async () => {
+        try {
+          render(
+            await api("add_to_cart", {
+              dish_id: d.id,
+              quantity: 1,
+              action: "add",
+            }),
+          );
+          browseStatus.textContent = `Added ${d.name} to your cart.`;
+        } catch (e) {
+          browseStatus.textContent = e.message;
+        }
+      }).className = "browseAction";
+    }
+  } catch (e) {
+    browseStatus.textContent = e.message;
+  }
+}
+$("browseBtn").onclick = () => {
+  browseDialog.showModal();
+  runSearch();
+};
+filterForm.onsubmit = (e) => {
+  e.preventDefault();
+  runSearch();
+};
 $("logout").onclick = async () => {
   try {
     await api("logout", {});

@@ -1,9 +1,8 @@
 node_modules/
 .vercel/
 .env*
+!.env.example
 *.zip
 .local/
 *.log
-.vercel
-.env*
 desktop.png

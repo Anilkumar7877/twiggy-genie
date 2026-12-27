@@ -80,7 +80,13 @@ try {
   assert(await page.isHidden("#settings"));
   assert.equal(await page.locator("#cityOptions button").count(), 6);
   await page.click("#cancelCity");
-  console.log("PASS button hover and dedicated city picker");
+  await page.click("#browseBtn");
+  await page.locator(".browseCard").first().waitFor();
+  await page.selectOption("#filterForm select[name=cuisine]", "South Indian");
+  await page.click("#filterForm button.primary");
+  await page.locator(".browseCard").first().waitFor();
+  await page.click("#closeBrowse");
+  console.log("PASS button hover, city picker and browse filter modal");
   await page.setViewportSize({ width: 1300, height: 850 });
   console.log("PASS separate authentication screens");
   await page.fill("#prompt", "Spicy");
